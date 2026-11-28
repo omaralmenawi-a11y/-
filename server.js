@@ -352,6 +352,7 @@ function signup(){
   const pf=profileForm({branches:1},true,true);
   app.append(el('div',{class:'card',style:'margin-top:40px;display:flex;flex-direction:column;gap:14px'},
     el('h1',{},'سجّل محلك في جيت'),el('p',{style:'margin:0;color:var(--muted)'},'عبّي بيانات محلك وابدأ استقبال الطلبات. اكتب حساب واحد على الأقل من حساباتك، وتظهر للعميل في صفحة طلبه.'),pf.node,
+    el('p',{style:'margin:0;font-size:13px;color:var(--muted)'},'بالتسجيل توافق على ',el('a',{href:'/terms',target:'_blank'},'الشروط'),' و',el('a',{href:'/privacy',target:'_blank'},'سياسة الخصوصية'),'.'),
     el('button',{class:'btn alt',onclick:login},'عندي حساب؟ سجّل دخول'),
     el('button',{class:'btn',onclick:async()=>{pf.err.textContent='';const r=await fetch('/api/shops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(pf.get())}).then(r=>r.json());if(r.error){pf.err.textContent=r.error;return}localStorage.setItem('jeetKey',r.key);key=r.key;boot()}},'ابدأ')));
 }
@@ -534,7 +535,7 @@ const orderPage = (token) => HEAD('طلبك', '<link rel="manifest" href="/manif
 <div id="links" style="display:flex;flex-direction:column;gap:10px"></div>
 <div id="soc" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:16px 0"></div>
 <div id="pushbox" style="margin-top:8px"></div>
-<p style="text-align:center;color:var(--muted);font-size:13px;margin:24px 0 0">يعمل بواسطة <strong>جيت</strong></p></div>
+<p style="text-align:center;color:var(--muted);font-size:13px;margin:24px 0 0">يعمل بواسطة <strong>جيت</strong><br><a href="/privacy">الخصوصية</a> · <a href="/terms">الشروط</a></p></div>
 <script>
 ${CARD_JS}
 const token=${js(token)};let last=null,ctx=null,rsel=0,rfb='',pv='',soundOn=false;
@@ -660,6 +661,35 @@ if(fresh&&!first)beep();first=false}
 load();new EventSource('/api/events/screen/${slug}').onmessage=load;
 </script></body></html>`;
 
+
+const CONTACT = process.env.CONTACT_INFO || '';
+const legalPage = (title, sections) => HEAD(title) + '<div class="wrap" style="max-width:720px;padding:24px 16px 48px"><h1 style="margin:8px 0 4px">' + title + '</h1><p style="color:var(--muted);margin:0 0 18px">آخر تحديث: ' + LEGAL_DATE + '</p>' +
+  sections.map(([h, t]) => '<div class="card" style="margin-bottom:12px"><h3 style="margin-bottom:6px">' + h + '</h3>' + t.map((x) => '<p style="margin:0 0 8px;line-height:1.8">' + x + '</p>').join('') + '</div>').join('') +
+  '<p style="text-align:center"><a href="/privacy">سياسة الخصوصية</a> · <a href="/terms">شروط الاستخدام</a></p></div></body></html>';
+const LEGAL_DATE = '28 نوفمبر 2026';
+const privacyPage = () => legalPage('سياسة الخصوصية', [
+  ['من نحن', ['«جيت» خدمة تساعد المقاهي والمطاعم على استقبال الطلبات ونداء العملاء وتتبّع حالة الطلب وبطاقة الولاء.', 'بالنسبة لبيانات عملاء المحل (أرقام الجوال والطلبات)، المحل هو الجهة المسؤولة عن استخدامها، و«جيت» تعالجها نيابةً عنه لتشغيل الخدمة فقط.'].concat(CONTACT ? ['للتواصل: ' + CONTACT] : [])],
+  ['البيانات التي نجمعها', ['<strong>من المحل:</strong> اسم المحل، رقم السجل التجاري، رقم الجوال، العنوان، عدد الفروع، رابط الخريطة وحسابات التواصل، وكلمة المرور (نخزّنها مشفّرة ولا نستطيع قراءتها).', '<strong>من العميل:</strong> محتوى الطلب والملاحظات وطريقة الدفع المختارة، وبيانات السيارة إن اختار الاستلام من السيارة (الاسم واللون ورقم اللوحة)، وتقييمه وتعليقه. رقم الجوال اختياري ويُطلب فقط لبطاقة الولاء.', '<strong>تقنياً:</strong> عنوان الشبكة (IP) لمنع الإساءة وتحديد عدد المحاولات، واشتراك الإشعارات إن فعّله العميل.']],
+  ['كيف نستخدمها', ['لتشغيل الطلبات ونداء العميل، وإضافة الأختام وصرف المكافآت، وعرض التقارير للمحل، وحماية الخدمة من الإساءة.', 'لا نبيع البيانات، ولا نستخدمها للإعلانات، ولا نرسل رسائل تسويقية للعملاء.']],
+  ['المدفوعات', ['لا نستقبل مدفوعات ولا نخزّن بيانات بطاقات. الدفع يتم مباشرة بين العميل والمحل عند الاستلام.']],
+  ['المشاركة', ['بيانات العميل (الطلبات والجوال) يراها المحل الذي طلب منه فقط. ولا نشاركها مع أطراف أخرى إلا إذا طُلب ذلك نظاماً من جهة مختصة.', 'تُستضاف الخدمة لدى مزود استضافة سحابي (Render)، وقد تُخزَّن البيانات على خوادم خارج المملكة.']],
+  ['الاحتفاظ والحذف', ['نحتفظ بالبيانات ما دام حساب المحل نشطاً. يمكن للعميل أو المحل طلب حذف أي بيانات شخصية بالتواصل معنا، وننفذ الطلب خلال مدة معقولة.']],
+  ['حقوقك', ['لك حق معرفة بياناتك الشخصية وتصحيحها وطلب حذفها، وسحب موافقتك على استخدام رقم جوالك في بطاقة الولاء في أي وقت، وفق نظام حماية البيانات الشخصية في المملكة العربية السعودية.']],
+  ['الأمان', ['نستخدم اتصالاً مشفّراً وتشفير كلمات المرور وحدّاً لمحاولات الدخول. ولا يوجد نظام آمن بالكامل، ونعمل على تحسين الحماية باستمرار.']],
+  ['التعديلات', ['قد نحدّث هذه السياسة، وسيظهر تاريخ آخر تحديث أعلى الصفحة.']],
+]);
+const termsPage = () => legalPage('شروط الاستخدام', [
+  ['القبول', ['باستخدامك «جيت» أو تسجيل محلك فيها، فأنت توافق على هذه الشروط وعلى سياسة الخصوصية.']],
+  ['الخدمة', ['«جيت» أداة لإدارة الطلبات ونداء العملاء وبطاقة الولاء. نقدمها كما هي، وقد تتوقف أو تتأخر أحياناً لأسباب تقنية، ولا نضمن خلوها من الأخطاء أو استمرارها دون انقطاع.']],
+  ['مسؤوليات المحل', ['صحة بيانات التسجيل (ومنها السجل التجاري)، وحماية كلمة المرور وعدم مشاركتها.', 'الأصناف والأسعار والصور وجودة المنتجات وتنفيذ الطلبات وتسليمها واسترجاع المبالغ، فالعلاقة في البيع بين المحل وعميله مباشرة، و«جيت» ليست طرفاً فيها.', 'الحصول على موافقة العميل على استخدام رقم جوال بطاقة الولاء، وعدم استخدامه في أغراض أخرى كالتسويق دون موافقته.', 'الالتزام بالأنظمة المعمول بها في المملكة، ومنها أنظمة التجارة الإلكترونية وحماية المستهلك وحماية البيانات الشخصية.']],
+  ['الاستخدام المحظور', ['إدخال بيانات كاذبة أو منتحلة، أو محاولة اختراق الخدمة أو تعطيلها، أو استخدامها لأي نشاط مخالف للنظام، أو إرسال محتوى مسيء أو مضلل (ومنه تقييمات وهمية).']],
+  ['التقييمات', ['تقييمات العملاء تعبّر عن رأيهم. لا يجوز للمحل التأثير عليها أو إخفاء الروابط بناءً على درجة التقييم بما يخالف سياسات Google.']],
+  ['الإيقاف', ['يحق لنا إيقاف أي حساب يخالف هذه الشروط أو يسيء استخدام الخدمة، ويحق للمحل التوقف عن الاستخدام في أي وقت.']],
+  ['حدود المسؤولية', ['لا نتحمل مسؤولية الخسائر غير المباشرة أو فقدان الأرباح أو البيانات الناتجة عن استخدام الخدمة أو توقفها، إلا بالقدر الذي يفرضه النظام.', 'ننصح المحل بالاحتفاظ بنسخة من تقاريره المهمة (يمكن تنزيلها من تبويب التقارير).']],
+  ['الأسعار', ['الخدمة مجانية في مرحلتها التجريبية. وإن طُبّقت رسوم لاحقاً فسنعلن عنها قبل تطبيقها بوقت كافٍ.']],
+  ['النظام الواجب التطبيق', ['تخضع هذه الشروط لأنظمة المملكة العربية السعودية، وتختص جهاتها القضائية بالنظر في أي نزاع.']],
+].concat(CONTACT ? [['التواصل', [CONTACT]]] : []));
+
 const ownerPage = () => HEAD('لوحة المشرف') + `
 <div class="wrap" style="max-width:980px"><h1 style="margin:8px 0 12px">لوحة المشرف</h1>
 <div class="card" id="lg" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px"><input id="k" type="password" placeholder="مفتاح المشرف" style="flex:1 1 220px"><button class="btn" id="go">دخول</button><p id="e" style="margin:0;color:#9b2c2c;flex:1 1 100%"></p></div>
@@ -695,7 +725,7 @@ const menuPage = (slug) => HEAD('المنيو') + `
 <div id="carf" style="display:none;flex-direction:column;gap:8px"><input id="cn" maxlength="30" placeholder="اسم السيارة (مثل: كامري)"><input id="cc" maxlength="20" placeholder="لون السيارة (مثل: أبيض)"><input id="cp" maxlength="12" placeholder="رقم اللوحة (مثل: أ ب ج 1234)"></div>
 <textarea id="nt" maxlength="150" rows="2" placeholder="ملاحظات على الطلب (مثل: بدون سكر) - اختياري" style="width:100%;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit"></textarea>
 <input id="ph" inputmode="tel" placeholder="جوالك لبطاقة الولاء (اختياري)">
-<button class="btn" id="send"></button><p id="err" style="margin:0;color:#9b2c2c"></p></div></div>
+<button class="btn" id="send"></button><p id="err" style="margin:0;color:#9b2c2c"></p><p style="margin:0;font-size:12px;color:var(--muted)">بإرسال الطلب (ورقم جوالك إن كتبته) توافق على <a href="/privacy">سياسة الخصوصية</a>.</p></div></div>
 <script>
 const slug=${js(slug)};const cart={};let items=[],mode='pickup',pay='';
 const PAYS={cash:'كاش',card:'بطاقة / مدى',applepay:'Apple Pay'};
@@ -807,6 +837,8 @@ const server = http.createServer(async (req, res) => {
       db.prepare('UPDATE shops SET name=?, cr_number=?, owner_phone=?, address=?, branches=?, map_url=COALESCE(?,map_url), instagram=COALESCE(?,instagram), tiktok=COALESCE(?,tiktok), snapchat=COALESCE(?,snapchat) WHERE id=?').run(v.name, v.cr, v.phone, v.address, v.branches, v.map_url, v.instagram, v.tiktok, v.snapchat, s.id);
       publish('admin:' + s.id); return json(res, 200, { shop: profileOf(db.prepare('SELECT * FROM shops WHERE id=?').get(s.id)) });
     }
+    if (p === '/privacy' && req.method === 'GET') return html(res, privacyPage());
+    if (p === '/terms' && req.method === 'GET') return html(res, termsPage());
     if (p === '/owner' && req.method === 'GET') return OWNER_KEY ? html(res, ownerPage()) : json(res, 404, { error: 'not found' });
     if (p === '/api/owner/reset' && req.method === 'POST') {
       if (!OWNER_KEY) return json(res, 404, { error: 'not found' });
