@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS menu_items(
   id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL, name TEXT NOT NULL,
   price REAL NOT NULL DEFAULT 0, category TEXT NOT NULL DEFAULT '', available INTEGER NOT NULL DEFAULT 1);
 `);
-for (const col of ["mode TEXT NOT NULL DEFAULT ''", "mode_info TEXT NOT NULL DEFAULT ''", 'total REAL NOT NULL DEFAULT 0',
+for (const col of ["note TEXT NOT NULL DEFAULT ''", "mode TEXT NOT NULL DEFAULT ''", "mode_info TEXT NOT NULL DEFAULT ''", 'total REAL NOT NULL DEFAULT 0',
   "phone TEXT NOT NULL DEFAULT ''", 'stamped INTEGER NOT NULL DEFAULT 0', 'accepted_at INTEGER', "pay TEXT NOT NULL DEFAULT ''", 'rating INTEGER NOT NULL DEFAULT 0', "feedback TEXT NOT NULL DEFAULT ''"]) {
   try { db.exec('ALTER TABLE orders ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
@@ -199,7 +199,7 @@ const shopByKey = (k) => (k ? db.prepare('SELECT * FROM shops WHERE admin_key=?'
 const shopBySlug = (s) => db.prepare('SELECT * FROM shops WHERE slug=?').get(s);
 const MODES = { pickup: 'استلام من المحل', car: 'من السيارة', table: 'على الطاولة' };
 const PAYS = { cash: 'كاش عند الاستلام', card: 'بطاقة / مدى عند الاستلام', applepay: 'Apple Pay عند الاستلام' };
-const pub = (o) => ({ id: o.id, number: o.number, item: o.item, status: o.status, token: o.token, mode: o.mode, mode_info: o.mode ? (MODES[o.mode] + (o.mode_info ? ': ' + o.mode_info : '')) : '', total: o.total, pay: PAYS[o.pay] || '' });
+const pub = (o) => ({ id: o.id, number: o.number, item: o.item, status: o.status, token: o.token, mode: o.mode, note: o.note || '', mode_info: o.mode ? (MODES[o.mode] + (o.mode_info ? ': ' + o.mode_info : '')) : '', total: o.total, pay: PAYS[o.pay] || '' });
 function normPhone(v) {
   let d = String(v || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[^0-9]/g, '').replace(/^00/, '');
   if (/^05\d{8}$/.test(d)) d = '966' + d.slice(1); else if (/^5\d{8}$/.test(d)) d = '966' + d;
@@ -392,6 +392,7 @@ function ordersTab(app){
       app.append(el('div',{class:'card',style:'display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:10px'},
         el('strong',{style:'font-size:24px;min-width:56px'},'#'+o.number),
         el('span',{style:'flex:1 1 160px;color:var(--muted)'},(o.item||'بدون اسم')+(o.mode_info?' · '+o.mode_info:'')+(o.total?' · '+o.total+' ر.س':'')+(o.pay?' · '+o.pay:'')),
+        o.note?el('div',{style:'flex:1 1 100%;background:#FFF6D6;border-radius:10px;padding:8px 10px;font-weight:600'},'ملاحظة: '+o.note):null,
         el('span',{class:'badge '+o.status},label),
         st==='new'?el('button',{class:'btn',onclick:()=>api('/api/orders/'+o.id+'/accept','POST')},'قبول'):null,
         st==='preparing'?el('button',{class:'btn sun',onclick:()=>api('/api/orders/'+o.id+'/ready','POST')},'جاهز'):null,
@@ -661,6 +662,7 @@ const menuPage = (slug) => HEAD('المنيو') + `
 <div style="display:flex;gap:8px;flex-wrap:wrap" id="pays"></div>
 <input id="info" placeholder="" style="display:none">
 <div id="carf" style="display:none;flex-direction:column;gap:8px"><input id="cn" maxlength="30" placeholder="اسم السيارة (مثل: كامري)"><input id="cc" maxlength="20" placeholder="لون السيارة (مثل: أبيض)"><input id="cp" maxlength="12" placeholder="رقم اللوحة (مثل: أ ب ج 1234)"></div>
+<textarea id="nt" maxlength="150" rows="2" placeholder="ملاحظات على الطلب (مثل: بدون سكر) - اختياري" style="width:100%;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit"></textarea>
 <input id="ph" inputmode="tel" placeholder="جوالك لبطاقة الولاء (اختياري)">
 <button class="btn" id="send"></button><p id="err" style="margin:0;color:#9b2c2c"></p></div></div>
 <script>
@@ -694,7 +696,7 @@ const car={name:document.getElementById('cn').value.trim(),color:document.getEle
 if(mode==='car'&&!(car.name&&car.color&&car.plate)){err.textContent='اكتب اسم السيارة ولونها ورقم اللوحة';return}
 const info=document.getElementById('info').value.trim();if(mode==='table'&&!info){err.textContent='اكتب '+MODES[mode][1];return}
 if(!pay){err.textContent='اختر طريقة الدفع';return}
-const r=await fetch('/api/m/'+slug+'/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:lines,mode,info,car,pay,phone:document.getElementById('ph').value})}).then(r=>r.json());
+const r=await fetch('/api/m/'+slug+'/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:lines,mode,info,car,pay,note:document.getElementById('nt').value,phone:document.getElementById('ph').value})}).then(r=>r.json());
 if(r.token)location.href='/o/'+r.token;else err.textContent=r.error||'تعذر إرسال الطلب'}
 init();
 </script></body></html>`;
@@ -932,6 +934,7 @@ const server = http.createServer(async (req, res) => {
       if (!MODES[mode]) return json(res, 400, { error: 'اختر طريقة الاستلام' });
       if (mode === 'table' && !info) return json(res, 400, { error: 'اكتب تفاصيل الاستلام' });
       const pay = String(b.pay || ''); if (!PAYS[pay]) return json(res, 400, { error: 'اختر طريقة الدفع' });
+      const note = String(b.note || '').replace(/[<>\r]/g, ' ').trim().slice(0, 150);
       const phone = b.phone ? normPhone(b.phone) : '';
       if (b.phone && !phone) return json(res, 400, { error: 'رقم الجوال غير صحيح' });
       const lines = Array.isArray(b.items) ? b.items.slice(0, 30) : [];
@@ -945,8 +948,8 @@ const server = http.createServer(async (req, res) => {
       if (db.prepare("SELECT COUNT(*) c FROM orders WHERE shop_id=? AND status='new'").get(s.id).c >= 40) return json(res, 429, { error: 'المحل مشغول حالياً، حاول بعد قليل' });
       const d = today(); const token = rand(8);
       const num = db.prepare('SELECT COALESCE(MAX(number),0)+1 AS n FROM orders WHERE shop_id=? AND day=?').get(s.id, d).n;
-      const ins = db.prepare("INSERT INTO orders(shop_id,number,item,token,status,day,created_at,mode,mode_info,total,phone,pay) VALUES(?,?,?,?, 'new',?,?,?,?,?,?,?)")
-        .run(s.id, num, parts.join('، ').slice(0, 300), token, d, Date.now(), mode, info, total, phone || '', pay);
+      const ins = db.prepare("INSERT INTO orders(shop_id,number,item,token,status,day,created_at,mode,mode_info,total,phone,pay,note) VALUES(?,?,?,?, 'new',?,?,?,?,?,?,?,?)")
+        .run(s.id, num, parts.join('، ').slice(0, 300), token, d, Date.now(), mode, info, total, phone || '', pay, note);
       for (const [name, qty] of picked) db.prepare('INSERT INTO order_items(order_id,name,qty) VALUES(?,?,?)').run(ins.lastInsertRowid, name, qty);
       publish('admin:' + s.id);
       return json(res, 201, { number: num, token });
