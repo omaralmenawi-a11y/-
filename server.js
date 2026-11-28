@@ -6,6 +6,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { qrSvg } = require('./qr.js');
 
 const PORT = process.env.PORT || 3000;
+const OWNER_KEY = process.env.OWNER_KEY || '';
 const db = new DatabaseSync(process.env.DB_FILE || 'jeet.db');
 db.exec(`
 CREATE TABLE IF NOT EXISTS shops(
@@ -26,6 +27,9 @@ for (const col of ["mode TEXT NOT NULL DEFAULT ''", "mode_info TEXT NOT NULL DEF
   try { db.exec('ALTER TABLE orders ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
 for (const col of ['stamps_needed INTEGER NOT NULL DEFAULT 6', "reward TEXT NOT NULL DEFAULT 'مشروب مجاني'"]) {
+  try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
+}
+for (const col of ["cr_number TEXT NOT NULL DEFAULT ''", "owner_phone TEXT NOT NULL DEFAULT ''", "address TEXT NOT NULL DEFAULT ''", 'branches INTEGER NOT NULL DEFAULT 1', "iban TEXT NOT NULL DEFAULT ''", "bank_holder TEXT NOT NULL DEFAULT ''"]) {
   try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
 for (const col of ['image BLOB', "image_mime TEXT NOT NULL DEFAULT ''", 'image_v INTEGER NOT NULL DEFAULT 0']) {
@@ -206,6 +210,24 @@ function sniffImage(b) {
 }
 const GOOGLE_HOSTS = new Set(['google.com', 'www.google.com', 'maps.google.com', 'search.google.com', 'google.com.sa', 'www.google.com.sa', 'g.page', 'goo.gl', 'maps.app.goo.gl', 'g.co', 'share.google']);
 function googleUrlOk(u) { try { const x = new URL(u); return x.protocol === 'https:' && GOOGLE_HOSTS.has(x.hostname) && u.length <= 500; } catch { return false; } }
+const toLatinDigits = (v) => String(v || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+function ibanOk(iban) {
+  if (!/^SA\d{22}$/.test(iban)) return false;
+  const r = iban.slice(4) + iban.slice(0, 4); let rem = 0;
+  for (const ch of r) { const v = /[A-Z]/.test(ch) ? String(ch.charCodeAt(0) - 55) : ch; for (const d of v) rem = (rem * 10 + Number(d)) % 97; }
+  return rem === 1;
+}
+function validateProfile(b) {
+  const name = String(b.name || '').trim().slice(0, 60); if (!name) return { error: 'اسم المحل مطلوب' };
+  const cr = toLatinDigits(b.cr_number).replace(/\s/g, ''); if (!/^\d{10}$/.test(cr)) return { error: 'رقم السجل التجاري لازم يكون 10 أرقام' };
+  const phone = normPhone(b.owner_phone); if (!phone) return { error: 'اكتب رقم جوال سعودي صحيح، مثل 0551234567' };
+  const address = String(b.address || '').trim().slice(0, 200); if (address.length < 5) return { error: 'اكتب عنوان المحل' };
+  const branches = Math.floor(Number(toLatinDigits(b.branches))); if (!(branches >= 1 && branches <= 999)) return { error: 'عدد الفروع من 1 إلى 999' };
+  const iban = String(b.iban || '').replace(/\s/g, '').toUpperCase(); if (!ibanOk(iban)) return { error: 'رقم الآيبان غير صحيح (يبدأ بـ SA ويتكون من 24 خانة)' };
+  const holder = String(b.bank_holder || '').trim().slice(0, 80);
+  return { name, cr, phone, address, branches, iban, holder };
+}
+const profileOf = (s) => ({ name: s.name, slug: s.slug, cr_number: s.cr_number, owner_phone: s.owner_phone, address: s.address, branches: s.branches, iban: s.iban, bank_holder: s.bank_holder });
 function cardFor(shopId, phone) {
   if (!phone) return null;
   const r = db.prepare('SELECT stamps, rewards FROM loyalty WHERE shop_id=? AND phone=?').get(shopId, phone);
@@ -291,12 +313,25 @@ async function boot(){
   const r=await api('/api/me'); if(r.error){localStorage.removeItem('jeetKey');key=null;return signup()}
   shop=r.shop; await load(); render(); if(es)es.close(); const tk=await api('/api/events/ticket','POST'); es=new EventSource('/api/events/admin?t='+tk.t); es.onerror=()=>{if(es.readyState===2)setTimeout(boot,5000)}; es.onmessage=async()=>{await load();const f=document.activeElement;if(f&&f.tagName==='INPUT'&&f.value)return;render()};
 }
+function profileForm(init){
+  const F=[['name','اسم المحل','',{}],['cr_number','رقم السجل التجاري (10 أرقام)','',{inputmode:'numeric',maxlength:10,dir:'ltr'}],['owner_phone','رقم الجوال','05xxxxxxxx',{inputmode:'tel',dir:'ltr'}],['address','عنوان المحل (المدينة والحي والشارع)','',{}],['branches','عدد الفروع','',{inputmode:'numeric'}],['iban','رقم الحساب البنكي (الآيبان)','SA00 0000 0000 0000 0000 0000',{dir:'ltr'}],['bank_holder','اسم صاحب الحساب (اختياري)','',{}]];
+  const f={},err=el('p',{style:'margin:0;color:#9b2c2c'});
+  const node=el('div',{style:'display:flex;flex-direction:column;gap:12px'},F.map(([k,l,ph,a])=>{f[k]=el('input',Object.assign({placeholder:ph,value:init[k]==null?'':String(init[k])},a));return el('label',{style:'font-size:14px'},l,f[k])}),err);
+  const get=()=>Object.fromEntries(F.map(([k])=>[k,f[k].value]));
+  return{node,get,err};
+}
 function signup(){
   const app=$('#app');app.replaceChildren();
-  const name=el('input',{placeholder:'اسم المحل',id:'sn'});
+  const pf=profileForm({branches:1});
   app.append(el('div',{class:'card',style:'margin-top:40px;display:flex;flex-direction:column;gap:14px'},
-    el('h1',{},'سجّل محلك في جيت'),el('p',{style:'margin:0;color:var(--muted)'},'اكتب اسم المحل وابدأ استقبال الطلبات.'),name,
-    el('button',{class:'btn',onclick:async()=>{if(!name.value.trim())return name.focus();const r=await fetch('/api/shops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:name.value})}).then(r=>r.json());localStorage.setItem('jeetKey',r.key);key=r.key;boot()}},'ابدأ')));
+    el('h1',{},'سجّل محلك في جيت'),el('p',{style:'margin:0;color:var(--muted)'},'عبّي بيانات محلك وابدأ استقبال الطلبات.'),pf.node,
+    el('button',{class:'btn',onclick:async()=>{pf.err.textContent='';const r=await fetch('/api/shops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(pf.get())}).then(r=>r.json());if(r.error){pf.err.textContent=r.error;return}localStorage.setItem('jeetKey',r.key);key=r.key;boot()}},'ابدأ')));
+}
+function profileTab(app){
+  const pf=profileForm(shop),ok=el('p',{style:'margin:0;color:var(--teal)'});
+  app.append(el('div',{class:'card',style:'display:flex;flex-direction:column;gap:14px'},el('h3',{},'بيانات المحل'),
+    el('p',{style:'margin:0;color:var(--muted);font-size:14px'},'هذي البيانات خاصة بك، ما تظهر للعملاء.'),pf.node,
+    el('button',{class:'btn',onclick:async()=>{pf.err.textContent='';ok.textContent='';const r=await api('/api/profile','POST',pf.get());if(r.error){pf.err.textContent=r.error;return}shop=r.shop;ok.textContent='تم الحفظ'}},'حفظ'),ok));
 }
 async function load(){orders=(await api('/api/orders')).orders;menu=(await api('/api/menu')).items;if(tab==='loyalty')loy=await api('/api/loyalty');if(tab==='ratings')rat=await api('/api/ratings');if(tab==='reports')rep=await api('/api/reports?days='+days)}
 async function showQr(path,title,caption){
@@ -311,7 +346,7 @@ async function showQr(path,title,caption){
   document.body.append(m);
 }
 let tab='orders',rep=null,loy=null,rat=null,days=7;
-const TABS=[['orders','الطلبات'],['menu','المنيو'],['loyalty','الولاء'],['ratings','التقييمات'],['reports','التقارير']];
+const TABS=[['orders','الطلبات'],['menu','المنيو'],['loyalty','الولاء'],['ratings','التقييمات'],['reports','التقارير'],['profile','بيانات المحل']];
 function render(){
   const app=$('#app');app.replaceChildren();
   app.append(
@@ -321,7 +356,7 @@ function render(){
         el('a',{href:'/screen/'+shop.slug,target:'_blank'},'شاشة الانتظار'),
         el('a',{href:'/m/'+shop.slug,target:'_blank'},'المنيو للعميل'))),
     el('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px'},TABS.map(([k,l])=>el('button',{class:'btn '+(tab===k?'':'alt'),onclick:async()=>{tab=k;await load();render()}},l))));
-  if(tab==='orders')ordersTab(app);else if(tab==='menu')menuTab(app);else if(tab==='loyalty')loyaltyTab(app);else if(tab==='ratings')ratingsTab(app);else reportsTab(app);
+  if(tab==='orders')ordersTab(app);else if(tab==='menu')menuTab(app);else if(tab==='loyalty')loyaltyTab(app);else if(tab==='ratings')ratingsTab(app);else if(tab==='profile')profileTab(app);else reportsTab(app);
 }
 function ordersTab(app){
   const base=location.origin;
@@ -556,6 +591,26 @@ if(fresh&&!first)beep();first=false}
 load();new EventSource('/api/events/screen/${slug}').onmessage=load;
 </script></body></html>`;
 
+const ownerPage = () => HEAD('لوحة المشرف') + `
+<div class="wrap" style="max-width:980px"><h1 style="margin:8px 0 12px">لوحة المشرف</h1>
+<div class="card" id="lg" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px"><input id="k" type="password" placeholder="مفتاح المشرف" style="flex:1 1 220px"><button class="btn" id="go">دخول</button><p id="e" style="margin:0;color:#9b2c2c;flex:1 1 100%"></p></div>
+<div id="out"></div></div>
+<script>
+const E=(t,s,x)=>{const e=document.createElement(t);if(s)e.style.cssText=s;if(x!=null)e.textContent=x;return e};
+const dt=ms=>ms?new Date(ms).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',dateStyle:'medium',timeStyle:'short'}):'-';
+async function go(){const k=document.getElementById('k').value||sessionStorage.getItem('ok')||'';const r=await fetch('/api/owner/shops',{headers:{'x-owner-key':k}});
+if(!r.ok){document.getElementById('e').textContent='المفتاح غير صحيح';sessionStorage.removeItem('ok');return}
+sessionStorage.setItem('ok',k);document.getElementById('lg').style.display='none';const d=await r.json();const o=document.getElementById('out');o.replaceChildren();
+o.append(E('p','color:var(--muted)','عدد المحلات: '+d.shops.length));
+for(const s of d.shops){const c=E('div','margin-bottom:12px');c.className='card';
+c.append(E('h3','margin-bottom:6px',s.name));
+const rows=[['السجل التجاري',s.cr_number],['الجوال',s.owner_phone],['العنوان',s.address],['عدد الفروع',s.branches],['الآيبان',s.iban+(s.bank_holder?' · '+s.bank_holder:'')],['تاريخ التسجيل',dt(s.created_at)],['عدد الطلبات',s.orders_count],['آخر طلب',dt(s.last_order)],['رابط المنيو','/m/'+s.slug]];
+for(const[a,b]of rows){const r=E('div','display:flex;gap:10px;padding:4px 0;border-top:1px solid var(--line)');const v=E('span','flex:1;word-break:break-word',String(b));v.dir='auto';r.append(E('span','flex:0 0 120px;color:var(--muted)',a),v);c.append(r)}
+o.append(c)}}
+document.getElementById('go').onclick=go;document.getElementById('k').onkeydown=e=>{if(e.key==='Enter')go()};
+if(sessionStorage.getItem('ok'))go();
+</script></body></html>`;
+
 const homePage = () => HEAD('جيت') + `<div class="wrap" style="padding-top:60px"><div class="card" style="display:flex;flex-direction:column;gap:14px"><h1>جيت</h1><p style="margin:0;color:var(--muted)">نظام نداء العملاء من جوالهم.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/admin">لوحة الكاشير</a></div></div></body></html>`;
 
 const menuPage = (slug) => HEAD('المنيو') + `
@@ -645,14 +700,31 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (p === '/api/shops' && req.method === 'POST') {
-      if (limited('shop', ip, 5, 3600000)) return tooMany(res);
-      const b = await readBody(req); const name = String(b.name || '').trim().slice(0, 60);
-      if (!name) return json(res, 400, { error: 'اسم المحل مطلوب' });
-      const slug = slugify(name), k = rand(16);
-      db.prepare('INSERT INTO shops(name,slug,admin_key,created_at) VALUES(?,?,?,?)').run(name, slug, sha(k), Date.now());
+      if (limited('shop', ip, 5, 3600000, false) || limited('shoptry', ip, 60, 3600000)) return tooMany(res);
+      const v = validateProfile(await readBody(req)); if (v.error) return json(res, 400, { error: v.error });
+      if (db.prepare('SELECT 1 FROM shops WHERE cr_number=?').get(v.cr)) return json(res, 400, { error: 'هذا السجل التجاري مسجل مسبقاً' });
+      const slug = slugify(v.name), k = rand(16);
+      db.prepare('INSERT INTO shops(name,slug,admin_key,created_at,cr_number,owner_phone,address,branches,iban,bank_holder) VALUES(?,?,?,?,?,?,?,?,?,?)').run(v.name, slug, sha(k), Date.now(), v.cr, v.phone, v.address, v.branches, v.iban, v.holder);
+      limited('shop', ip, 5, 3600000);
       return json(res, 201, { slug, key: k });
     }
-    if (p === '/api/me') { const s = authShop(key); return s ? json(res, 200, { shop: { name: s.name, slug: s.slug } }) : json(res, 401, { error: 'unauthorized' }); }
+    if (p === '/api/me') { const s = authShop(key); return s ? json(res, 200, { shop: profileOf(s) }) : json(res, 401, { error: 'unauthorized' }); }
+    if (p === '/api/profile' && req.method === 'POST') {
+      const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
+      const v = validateProfile(await readBody(req)); if (v.error) return json(res, 400, { error: v.error });
+      if (db.prepare('SELECT 1 FROM shops WHERE cr_number=? AND id!=?').get(v.cr, s.id)) return json(res, 400, { error: 'هذا السجل التجاري مسجل مسبقاً' });
+      db.prepare('UPDATE shops SET name=?, cr_number=?, owner_phone=?, address=?, branches=?, iban=?, bank_holder=? WHERE id=?').run(v.name, v.cr, v.phone, v.address, v.branches, v.iban, v.holder, s.id);
+      publish('admin:' + s.id); return json(res, 200, { shop: profileOf(db.prepare('SELECT * FROM shops WHERE id=?').get(s.id)) });
+    }
+    if (p === '/owner' && req.method === 'GET') return OWNER_KEY ? html(res, ownerPage()) : json(res, 404, { error: 'not found' });
+    if (p === '/api/owner/shops' && req.method === 'GET') {
+      if (!OWNER_KEY) return json(res, 404, { error: 'not found' });
+      if (limited('authfail', ip, 30, 600000, false)) return tooMany(res);
+      const given = crypto.createHash('sha256').update(String(req.headers['x-owner-key'] || '')).digest();
+      if (!crypto.timingSafeEqual(given, crypto.createHash('sha256').update(OWNER_KEY).digest())) { limited('authfail', ip, 30, 600000); return json(res, 401, { error: 'unauthorized' }); }
+      const rows = db.prepare('SELECT s.*, (SELECT COUNT(*) FROM orders o WHERE o.shop_id=s.id) AS orders_count, (SELECT MAX(o.created_at) FROM orders o WHERE o.shop_id=s.id) AS last_order FROM shops s ORDER BY s.id DESC').all();
+      return json(res, 200, { shops: rows.map((r) => ({ ...profileOf(r), created_at: r.created_at, orders_count: r.orders_count, last_order: r.last_order })) });
+    }
     if (p === '/api/events/ticket' && req.method === 'POST') {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
       const t = rand(16); tickets.set(t, { id: s.id, exp: Date.now() + 12 * 3600000 }); return json(res, 200, { t });
