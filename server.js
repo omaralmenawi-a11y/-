@@ -29,6 +29,9 @@ for (const col of ["mode TEXT NOT NULL DEFAULT ''", "mode_info TEXT NOT NULL DEF
 for (const col of ['stamps_needed INTEGER NOT NULL DEFAULT 6', "reward TEXT NOT NULL DEFAULT 'مشروب مجاني'"]) {
   try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
+for (const col of ["map_url TEXT NOT NULL DEFAULT ''", "instagram TEXT NOT NULL DEFAULT ''", "tiktok TEXT NOT NULL DEFAULT ''", "snapchat TEXT NOT NULL DEFAULT ''"]) {
+  try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
+}
 for (const col of ["cr_number TEXT NOT NULL DEFAULT ''", "owner_phone TEXT NOT NULL DEFAULT ''", "address TEXT NOT NULL DEFAULT ''", 'branches INTEGER NOT NULL DEFAULT 1', "iban TEXT NOT NULL DEFAULT ''", "bank_holder TEXT NOT NULL DEFAULT ''"]) {
   try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
@@ -38,6 +41,7 @@ for (const col of ['image BLOB', "image_mime TEXT NOT NULL DEFAULT ''", 'image_v
 for (const col of ["brand_color TEXT NOT NULL DEFAULT ''", 'logo BLOB', "logo_mime TEXT NOT NULL DEFAULT ''", 'brand_v INTEGER NOT NULL DEFAULT 0', "google_url TEXT NOT NULL DEFAULT ''"]) {
   try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
+db.exec("UPDATE shops SET iban='', bank_holder='' WHERE iban!='' OR bank_holder!=''");
 db.exec(`
 CREATE TABLE IF NOT EXISTS loyalty(
   shop_id INTEGER NOT NULL, phone TEXT NOT NULL, stamps INTEGER NOT NULL DEFAULT 0,
@@ -211,23 +215,29 @@ function sniffImage(b) {
 const GOOGLE_HOSTS = new Set(['google.com', 'www.google.com', 'maps.google.com', 'search.google.com', 'google.com.sa', 'www.google.com.sa', 'g.page', 'goo.gl', 'maps.app.goo.gl', 'g.co', 'share.google']);
 function googleUrlOk(u) { try { const x = new URL(u); return x.protocol === 'https:' && GOOGLE_HOSTS.has(x.hostname) && u.length <= 500; } catch { return false; } }
 const toLatinDigits = (v) => String(v || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
-function ibanOk(iban) {
-  if (!/^SA\d{22}$/.test(iban)) return false;
-  const r = iban.slice(4) + iban.slice(0, 4); let rem = 0;
-  for (const ch of r) { const v = /[A-Z]/.test(ch) ? String(ch.charCodeAt(0) - 55) : ch; for (const d of v) rem = (rem * 10 + Number(d)) % 97; }
-  return rem === 1;
+const MAP_HOSTS = new Set([...GOOGLE_HOSTS, 'maps.apple.com']);
+function mapUrlOk(u) { try { const x = new URL(u); return x.protocol === 'https:' && MAP_HOSTS.has(x.hostname) && u.length <= 500; } catch { return false; } }
+function cleanHandle(v) {
+  let h = String(v || '').trim().replace(/\s/g, ''); if (!h) return '';
+  if (h.includes('/')) h = h.split('?')[0].split('/').filter(Boolean).pop() || '';
+  h = h.replace(/^@/, ''); return /^[A-Za-z0-9._]{1,40}$/.test(h) ? h : null;
 }
-function validateProfile(b) {
+function validateProfile(b, needSocial) {
   const name = String(b.name || '').trim().slice(0, 60); if (!name) return { error: 'اسم المحل مطلوب' };
   const cr = toLatinDigits(b.cr_number).replace(/\s/g, ''); if (!/^\d{10}$/.test(cr)) return { error: 'رقم السجل التجاري لازم يكون 10 أرقام' };
   const phone = normPhone(b.owner_phone); if (!phone) return { error: 'اكتب رقم جوال سعودي صحيح، مثل 0551234567' };
   const address = String(b.address || '').trim().slice(0, 200); if (address.length < 5) return { error: 'اكتب عنوان المحل' };
   const branches = Math.floor(Number(toLatinDigits(b.branches))); if (!(branches >= 1 && branches <= 999)) return { error: 'عدد الفروع من 1 إلى 999' };
-  const iban = String(b.iban || '').replace(/\s/g, '').toUpperCase(); if (!ibanOk(iban)) return { error: 'رقم الآيبان غير صحيح (يبدأ بـ SA ويتكون من 24 خانة)' };
-  const holder = String(b.bank_holder || '').trim().slice(0, 80);
-  return { name, cr, phone, address, branches, iban, holder };
+  const out = { name, cr, phone, address, branches, map_url: null, instagram: null, tiktok: null, snapchat: null };
+  if (b.map_url !== undefined) { const u = String(b.map_url || '').trim(); if (u && !mapUrlOk(u)) return { error: 'رابط الخريطة لازم يكون رابط من Google Maps أو Apple Maps (https)' }; out.map_url = u; }
+  for (const [k, label] of [['instagram', 'إنستقرام'], ['tiktok', 'تيك توك'], ['snapchat', 'سناب']]) {
+    if (b[k] !== undefined) { const h = cleanHandle(b[k]); if (h === null) return { error: 'اسم حساب ' + label + ' غير صحيح (حروف إنجليزية وأرقام فقط)' }; out[k] = h; }
+  }
+  if (needSocial && !(out.instagram || out.tiktok || out.snapchat)) return { error: 'اكتب حساب واحد على الأقل من حسابات المحل (إنستقرام أو تيك توك أو سناب)' };
+  return out;
 }
-const profileOf = (s) => ({ name: s.name, slug: s.slug, cr_number: s.cr_number, owner_phone: s.owner_phone, address: s.address, branches: s.branches, iban: s.iban, bank_holder: s.bank_holder });
+const profileOf = (s) => ({ name: s.name, slug: s.slug, cr_number: s.cr_number, owner_phone: s.owner_phone, address: s.address, branches: s.branches, map_url: s.map_url, instagram: s.instagram, tiktok: s.tiktok, snapchat: s.snapchat });
+const linksOf = (s) => ({ map: s.map_url || null, instagram: s.instagram ? 'https://instagram.com/' + s.instagram : null, tiktok: s.tiktok ? 'https://www.tiktok.com/@' + s.tiktok : null, snapchat: s.snapchat ? 'https://www.snapchat.com/add/' + s.snapchat : null });
 function cardFor(shopId, phone) {
   if (!phone) return null;
   const r = db.prepare('SELECT stamps, rewards FROM loyalty WHERE shop_id=? AND phone=?').get(shopId, phone);
@@ -313,8 +323,9 @@ async function boot(){
   const r=await api('/api/me'); if(r.error){localStorage.removeItem('jeetKey');key=null;return signup()}
   shop=r.shop; await load(); render(); if(es)es.close(); const tk=await api('/api/events/ticket','POST'); es=new EventSource('/api/events/admin?t='+tk.t); es.onerror=()=>{if(es.readyState===2)setTimeout(boot,5000)}; es.onmessage=async()=>{await load();const f=document.activeElement;if(f&&f.tagName==='INPUT'&&f.value)return;render()};
 }
-function profileForm(init){
-  const F=[['name','اسم المحل','',{}],['cr_number','رقم السجل التجاري (10 أرقام)','',{inputmode:'numeric',maxlength:10,dir:'ltr'}],['owner_phone','رقم الجوال','05xxxxxxxx',{inputmode:'tel',dir:'ltr'}],['address','عنوان المحل (المدينة والحي والشارع)','',{}],['branches','عدد الفروع','',{inputmode:'numeric'}],['iban','رقم الحساب البنكي (الآيبان)','SA00 0000 0000 0000 0000 0000',{dir:'ltr'}],['bank_holder','اسم صاحب الحساب (اختياري)','',{}]];
+function profileForm(init,links,signupMode){
+  const F=[['name','اسم المحل','',{}],['cr_number','رقم السجل التجاري (10 أرقام)','',{inputmode:'numeric',maxlength:10,dir:'ltr'}],['owner_phone','رقم الجوال','05xxxxxxxx',{inputmode:'tel',dir:'ltr'}],['address','عنوان المحل (المدينة والحي والشارع)','',{}],['branches','عدد الفروع','',{inputmode:'numeric'}]];
+  if(links)F.push(['map_url','رابط موقع المحل على الخريطة (Google Maps) - اختياري','https://maps.app.goo.gl/...',{dir:'ltr'}],['instagram','حساب إنستقرام'+(signupMode?'':' - اختياري')+'','username',{dir:'ltr'}],['tiktok','حساب تيك توك'+(signupMode?'':' - اختياري')+'','username',{dir:'ltr'}],['snapchat','حساب سناب'+(signupMode?'':' - اختياري')+'','username',{dir:'ltr'}]);
   const f={},err=el('p',{style:'margin:0;color:#9b2c2c'});
   const node=el('div',{style:'display:flex;flex-direction:column;gap:12px'},F.map(([k,l,ph,a])=>{f[k]=el('input',Object.assign({placeholder:ph,value:init[k]==null?'':String(init[k])},a));return el('label',{style:'font-size:14px'},l,f[k])}),err);
   const get=()=>Object.fromEntries(F.map(([k])=>[k,f[k].value]));
@@ -322,15 +333,15 @@ function profileForm(init){
 }
 function signup(){
   const app=$('#app');app.replaceChildren();
-  const pf=profileForm({branches:1});
+  const pf=profileForm({branches:1},true,true);
   app.append(el('div',{class:'card',style:'margin-top:40px;display:flex;flex-direction:column;gap:14px'},
-    el('h1',{},'سجّل محلك في جيت'),el('p',{style:'margin:0;color:var(--muted)'},'عبّي بيانات محلك وابدأ استقبال الطلبات.'),pf.node,
+    el('h1',{},'سجّل محلك في جيت'),el('p',{style:'margin:0;color:var(--muted)'},'عبّي بيانات محلك وابدأ استقبال الطلبات. اكتب حساب واحد على الأقل من حساباتك، وتظهر للعميل في صفحة طلبه.'),pf.node,
     el('button',{class:'btn',onclick:async()=>{pf.err.textContent='';const r=await fetch('/api/shops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(pf.get())}).then(r=>r.json());if(r.error){pf.err.textContent=r.error;return}localStorage.setItem('jeetKey',r.key);key=r.key;boot()}},'ابدأ')));
 }
 function profileTab(app){
-  const pf=profileForm(shop),ok=el('p',{style:'margin:0;color:var(--teal)'});
+  const pf=profileForm(shop,true),ok=el('p',{style:'margin:0;color:var(--teal)'});
   app.append(el('div',{class:'card',style:'display:flex;flex-direction:column;gap:14px'},el('h3',{},'بيانات المحل'),
-    el('p',{style:'margin:0;color:var(--muted);font-size:14px'},'هذي البيانات خاصة بك، ما تظهر للعملاء.'),pf.node,
+    el('p',{style:'margin:0;color:var(--muted);font-size:14px'},'بيانات المحل (السجل والجوال والعنوان) خاصة بك ولا تظهر للعملاء. رابط الخريطة وحسابات التواصل تظهر للعميل في صفحة طلبه.'),pf.node,
     el('button',{class:'btn',onclick:async()=>{pf.err.textContent='';ok.textContent='';const r=await api('/api/profile','POST',pf.get());if(r.error){pf.err.textContent=r.error;return}shop=r.shop;ok.textContent='تم الحفظ'}},'حفظ'),ok));
 }
 async function load(){orders=(await api('/api/orders')).orders;menu=(await api('/api/menu')).items;if(tab==='loyalty')loy=await api('/api/loyalty');if(tab==='ratings')rat=await api('/api/ratings');if(tab==='reports')rep=await api('/api/reports?days='+days)}
@@ -474,69 +485,95 @@ function reportsTab(app){
 boot();
 </script></body></html>`;
 
+const ICON_MENU = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M9 9h6M9 13h6"/></svg>';
+const ICON_PIN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
 const orderPage = (token) => HEAD('طلبك', '<link rel="manifest" href="/manifest/' + token + '.json">') + `
-<div class="wrap" style="text-align:center;padding-top:48px"><div id="box" class="card" style="padding:36px 24px;display:flex;flex-direction:column;gap:14px;align-items:center"></div>
-<div id="rate" style="margin-top:16px;text-align:right"></div>
-<div id="loy" class="card" style="margin-top:16px;text-align:right"></div>
-<div id="menul" style="margin-top:16px"></div>
-<div id="pushbox" style="margin-top:16px"></div>
-<button class="btn alt" id="snd" style="margin-top:18px">فعّل الصوت والاهتزاز</button></div>
+<style>
+.led{font-family:'Readex Pro',sans-serif;font-weight:800;font-size:120px;line-height:1.05;letter-spacing:8px;color:transparent;background:radial-gradient(circle at 50% 50%,var(--dot,#FFC93C) 0 46%,transparent 54%) 0 0/6px 6px;-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 7px var(--glow,rgba(255,201,60,.5)))}
+#car{scrollbar-width:none}#car::-webkit-scrollbar{display:none}
+.sl{flex:0 0 100%;scroll-snap-align:center;min-width:0}
+.pill{display:flex;align-items:center;gap:8px;justify-content:center;border:0;border-radius:14px;padding:10px 12px;font-size:14px;width:100%;color:inherit}
+.lnk{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;width:100%}
+.soc{padding:8px 16px;border-radius:999px;border:1px solid #9CC9BE;background:#fff;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600}
+</style>
+<div class="wrap" style="max-width:460px;padding:20px 16px 40px">
+<div id="hd" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0 18px;text-align:center"></div>
+<div id="car" style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;-webkit-overflow-scrolling:touch"></div>
+<div id="dots" style="display:flex;justify-content:center;gap:6px;margin:12px 0 16px"></div>
+<div id="links" style="display:flex;flex-direction:column;gap:10px"></div>
+<div id="soc" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:16px 0"></div>
+<div id="pushbox" style="margin-top:8px"></div>
+<p style="text-align:center;color:var(--muted);font-size:13px;margin:24px 0 0">يعمل بواسطة <strong>جيت</strong></p></div>
 <script>
 ${CARD_JS}
-const token=${js(token)};let last=null,ctx=null,rsel=0,rfb='';
+const token=${js(token)};let last=null,ctx=null,rsel=0,rfb='',pv='',soundOn=false;
 function beep(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.25,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+.3);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.3)})}catch{}}
-document.getElementById('snd').onclick=function(){beep();this.textContent='تم التفعيل';this.disabled=true};
+const mk=(tag,css,text)=>{const e=document.createElement(tag);if(css)e.style.cssText=css;if(text!=null)e.textContent=text;return e};
+const car=document.getElementById('car');
+function setDots(){const ds=document.getElementById('dots').children;const i=Math.round(Math.abs(car.scrollLeft)/Math.max(1,car.clientWidth));for(let k=0;k<ds.length;k++){ds[k].style.opacity=k===i?'1':'.3';ds[k].style.width=k===i?'20px':'8px'}}
+car.addEventListener('scroll',setDots);
+const TXT={new:['تم استلام طلبك','بانتظار قبول المحل...'],preparing:['طلبك قيد التحضير','اجلس براحتك، بننادي عليك.'],ready:['طلبك جاهز!','تعال استلمه من الكاونتر'],coming:['وصل ردك','الكاشير يشوف إنك جاي.'],done:['تم تسليم الطلب','بالعافية!']};
+const PROG={new:1,preparing:3,ready:5,coming:5,done:5};
 async function load(){
-  const r=await fetch('/api/o/'+token).then(r=>r.json());const box=document.getElementById('box');box.replaceChildren();
-  const mk=(t,tag,css)=>{const e=document.createElement(tag);e.textContent=t;if(css)e.style.cssText=css;box.append(e);return e};
-  if(r.error){mk('ما لقينا هذا الطلب','h1');return}
-  const BC=r.brand.color||'',RC=BC||'#FFC93C',isReady=r.order.status==='ready';
+  const r=await fetch('/api/o/'+token).then(r=>r.json());const hd=document.getElementById('hd');
+  if(r.error){hd.replaceChildren(mk('h1','','ما لقينا هذا الطلب'));car.replaceChildren();return}
+  const sx=car.scrollLeft,BC=r.brand.color||'',RC=BC||'#FFC93C',st=r.order.status,isReady=st==='ready',dark=!isReady;
   if(BC)document.documentElement.style.setProperty('--teal',BC);
-  document.body.style.background=isReady?RC:'#F7FBF9';document.body.style.color=isReady?ink(RC):'';
-  if(r.brand.logo){const i=document.createElement('img');i.src=r.brand.logo;i.alt='';i.style.cssText='width:64px;height:64px;object-fit:contain;border-radius:16px';box.append(i)}
-  mk(r.shop+' · طلب #'+r.order.number,'span','color:'+(isReady?'inherit':'var(--muted)'));
-  if(r.order.pay&&r.order.status!=='done')mk('الدفع: '+r.order.pay,'span','font-size:14px;opacity:.85');
-  if(r.order.status==='new'){mk('تم استلام طلبك','h1');mk('بانتظار قبول المحل...','p','margin:0;color:var(--muted)')}
-  else if(r.order.status==='preparing'){mk('قيد التحضير','h1');mk('اجلس براحتك، بننادي عليك.','p','margin:0;color:var(--muted)')}
-  else if(r.order.status==='ready'){const b=document.createElement('div');b.className='shake';b.innerHTML=${js(BELL)};box.append(b);mk('طلبك جاهز!','h1');mk('تعال استلمه من الكاونتر','p','margin:0');
-    const btn=document.createElement('button');btn.className='btn';btn.style.cssText='width:100%;background:'+ink(RC)+';color:'+RC+';font-size:22px;min-height:56px';btn.textContent='جيت';btn.onclick=()=>fetch('/api/o/'+token+'/coming',{method:'POST'});box.append(btn);
-    if(last!=='ready'){beep();navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}}
-  else if(r.order.status==='coming'){mk('وصل ردك','h1');mk('الكاشير يشوف إنك جاي.','p','margin:0;color:var(--muted)')}
-  else{mk('تم تسليم الطلب','h1');mk('بالعافية!','p','margin:0;color:var(--muted)')}
-  const L=document.getElementById('loy');L.replaceChildren();L.hidden=false;const lo=r.loyalty;
-  const add=(t,tag,css)=>{const e=document.createElement(tag);e.textContent=t;if(css)e.style.cssText=css;L.append(e);return e};
+  hd.replaceChildren();
+  if(r.brand.logo){const i=mk('img','width:68px;height:68px;object-fit:contain;border-radius:20px;background:#fff;padding:4px;box-shadow:0 4px 14px rgba(11,42,46,.12)');i.src=r.brand.logo;i.alt='';hd.append(i)}
+  hd.append(mk('h1','font-size:24px',r.shop));
+  // الشريحة 1: شاشة الطلب
+  const BG=dark?'#0B2A2E':RC,FG=dark?'#FFFFFF':ink(RC),DOT=dark?'#FFC93C':ink(RC);
+  const c=mk('div','background:'+BG+';color:'+FG+';border-radius:28px;padding:22px 18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(11,42,46,.18)');
+  c.append(mk('span','font-size:14px;opacity:.75','رقم طلبك'));
+  const num=mk('div','',String(r.order.number));num.className='led';num.style.setProperty('--dot',DOT);num.style.setProperty('--glow',dark?'rgba(255,201,60,.5)':'transparent');c.append(num);
+  const pg=mk('div','display:flex;gap:7px;margin:2px 0');for(let k=0;k<5;k++)pg.append(mk('span','width:9px;height:9px;border-radius:50%;background:'+(k<PROG[st]?DOT:(dark?'rgba(255,255,255,.2)':'rgba(0,0,0,.18)'))));c.append(pg);
+  if(isReady){const b=mk('div','');b.className='shake';b.innerHTML=${js(BELL)};c.append(b)}
+  c.append(mk('h2','font-size:24px',TXT[st][0]),mk('p','margin:0;opacity:.8',TXT[st][1]));
+  if(r.order.pay&&st!=='done')c.append(mk('span','font-size:14px;opacity:.8','الدفع: '+r.order.pay));
+  if(isReady){const btn=mk('button','width:100%;border:0;border-radius:14px;background:'+ink(RC)+';color:'+RC+';font-size:22px;min-height:56px;font-weight:600','جيت');btn.onclick=()=>fetch('/api/o/'+token+'/coming',{method:'POST'});c.append(btn)}
+  if(st!=='done'){const pl=mk('button','background:'+(dark?'rgba(255,255,255,.1)':'rgba(0,0,0,.08)'));pl.className='pill';
+    const ic=mk('span','display:flex');ic.innerHTML=${js(BELL)}.replace(/width="72" height="72"/,'width="18" height="18"');
+    const tx=mk('span','',soundOn?'الرنة مفعّلة، شيل الصامت عشان تسمعها':'اضغط لتفعيل الرنة (وشيل الصامت من جوالك)');
+    pl.onclick=()=>{beep();soundOn=true;tx.textContent='الرنة مفعّلة، شيل الصامت عشان تسمعها'};pl.append(ic,tx);c.append(pl)}
+  if(isReady&&last!=='ready'){beep();navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}
+  const s1=mk('div','');s1.className='sl';s1.append(c);
+  // الشريحة 2: بطاقة الولاء
+  const s2=mk('div','');s2.className='sl';const lo=r.loyalty;
   if(lo&&lo.card){
-    L.style.cssText='margin-top:16px;text-align:right;padding:0;border:0;background:transparent';
-    L.append(brandCard({color:BC,logo:r.brand.logo,name:r.shop,stamps:lo.card.stamps,needed:lo.needed,reward:lo.reward}));
-    if(lo.card.rewards>0)add('عندك مكافأة جاهزة: '+lo.reward+'. قل للكاشير.','p','margin:10px 4px 0;font-weight:600');
-    if(r.order.status!=='done')add('يُضاف الختم تلقائياً لما يتم تسليم هذا الطلب.','p','margin:8px 4px 0;color:var(--muted);font-size:14px')}
-  else if(lo){
-    L.style.cssText='margin-top:16px;text-align:right';
-    add('بطاقة الولاء','h3','margin-bottom:8px');
-    add((r.order.status==='done'?'سجّل جوالك الحين وناخذ لك ختم هذا الطلب. ':'سجّل جوالك واجمع ختم مع كل طلب. ')+'المكافأة: '+lo.reward,'p','margin:0 0 10px');
-    const inp=document.createElement('input');inp.placeholder='05xxxxxxxx';inp.inputMode='tel';L.append(inp);
-    const msg=document.createElement('p');msg.style.cssText='margin:6px 0 0;color:#9b2c2c';
-    const b=document.createElement('button');b.className='btn';b.style.cssText='margin-top:10px;width:100%';b.textContent='سجّلني';
-    b.onclick=async()=>{const x=await fetch('/api/o/'+token+'/phone',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:inp.value})}).then(r=>r.json());if(x.error)msg.textContent=x.error;else load()};
-    L.append(b,msg)}
-  else L.hidden=true;
-  const RT=document.getElementById('rate');RT.replaceChildren();RT.hidden=true;
-  if(r.order.status==='done'&&r.rating){RT.hidden=false;const c=document.createElement('div');c.className='card';RT.append(c);
-    const add=(t,tag,css)=>{const e=document.createElement(tag);e.textContent=t;if(css)e.style.cssText=css;c.append(e);return e};
+    s2.append(brandCard({color:BC,logo:r.brand.logo,name:r.shop,stamps:lo.card.stamps,needed:lo.needed,reward:lo.reward}));
+    if(lo.card.rewards>0)s2.append(mk('p','margin:10px 4px 0;font-weight:600','عندك مكافأة جاهزة: '+lo.reward+'. قل للكاشير.'));
+    if(st!=='done')s2.append(mk('p','margin:8px 4px 0;color:var(--muted);font-size:14px','يُضاف الختم تلقائياً لما يتم تسليم هذا الطلب.'))}
+  else if(lo){const cd=mk('div','text-align:right');cd.className='card';
+    cd.append(mk('h3','margin-bottom:8px','بطاقة الولاء'),mk('p','margin:0 0 10px',(st==='done'?'سجّل جوالك الحين وناخذ لك ختم هذا الطلب. ':'سجّل جوالك واجمع ختم مع كل طلب. ')+'المكافأة: '+lo.reward));
+    const inp=document.createElement('input');inp.placeholder='05xxxxxxxx';inp.inputMode='tel';inp.value=pv;inp.oninput=()=>{pv=inp.value};cd.append(inp);
+    const msg=mk('p','margin:6px 0 0;color:#9b2c2c');const b=mk('button','margin-top:10px;width:100%','سجّلني');b.className='btn';
+    b.onclick=async()=>{const x=await fetch('/api/o/'+token+'/phone',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:inp.value})}).then(r=>r.json());if(x.error)msg.textContent=x.error;else{pv='';load()}};
+    cd.append(b,msg);s2.append(cd)}
+  const slides=[s1];if(lo)slides.push(s2);
+  // الشريحة 3: التقييم
+  if(st==='done'&&r.rating){const s3=mk('div','');s3.className='sl';const cd=mk('div','');cd.className='card';s3.append(cd);
+    const add=(t,tag,css)=>{const e=mk(tag,css,t);cd.append(e);return e};
     if(r.rating.value>0){add('شكراً لتقييمك','h3','margin-bottom:6px');add('★'.repeat(r.rating.value)+'☆'.repeat(5-r.rating.value),'div','font-size:26px;color:#E0A100');
-      if(r.rating.google){const a=document.createElement('a');a.href=r.rating.google;a.target='_blank';a.rel='noopener';a.className='btn alt';a.style.cssText='display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px';a.textContent='شاركنا رأيك على Google';c.append(a)}}
-    else{add('كيف كانت تجربتك؟','h3','margin-bottom:8px');const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;direction:ltr;justify-content:center';
-      for(let n=1;n<=5;n++){const b=document.createElement('button');b.textContent='★';b.setAttribute('aria-label',n+' من 5');b.style.cssText='border:0;background:none;font-size:42px;line-height:1;padding:2px 4px;color:'+(n<=rsel?'#E0A100':'#C9D6D3');b.onclick=()=>{rsel=n;load()};row.append(b)}
-      c.append(row);
+      if(r.rating.google){const a=mk('a','margin-top:12px','شاركنا رأيك على Google');a.href=r.rating.google;a.target='_blank';a.rel='noopener';a.className='btn alt lnk';cd.append(a)}}
+    else{add('كيف كانت تجربتك؟','h3','margin-bottom:8px');const row=mk('div','display:flex;gap:6px;direction:ltr;justify-content:center');
+      for(let n=1;n<=5;n++){const b=mk('button','border:0;background:none;font-size:42px;line-height:1;padding:2px 4px;color:'+(n<=rsel?'#E0A100':'#C9D6D3'),'★');b.setAttribute('aria-label',n+' من 5');b.onclick=()=>{rsel=n;load()};row.append(b)}
+      cd.append(row);
       if(rsel>0){const ta=document.createElement('textarea');ta.maxLength=300;ta.rows=3;ta.placeholder=rsel<=3?'وش نقدر نحسّن؟ (اختياري)':'ملاحظتك (اختياري)';ta.value=rfb;ta.oninput=()=>{rfb=ta.value};
-        ta.style.cssText='width:100%;margin-top:10px;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit';c.append(ta);
-        const msg=document.createElement('p');msg.style.cssText='margin:6px 0 0;color:#9b2c2c';
-        const sb=document.createElement('button');sb.className='btn';sb.style.cssText='width:100%;margin-top:10px';sb.textContent='أرسل التقييم';
+        ta.style.cssText='width:100%;margin-top:10px;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit';cd.append(ta);
+        const msg=mk('p','margin:6px 0 0;color:#9b2c2c');const sb=mk('button','width:100%;margin-top:10px','أرسل التقييم');sb.className='btn';
         sb.onclick=async()=>{const x=await fetch('/api/o/'+token+'/rate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({rating:rsel,feedback:rfb})}).then(r=>r.json());if(x.error)msg.textContent=x.error;else{rsel=0;rfb='';load()}};
-        c.append(sb,msg)}}}
-  const ML=document.getElementById('menul');ML.replaceChildren();
-  if(r.menu&&r.menu.count>0){const a=document.createElement('a');a.href=r.menu.url;a.className='btn alt';a.style.cssText='display:flex;align-items:center;justify-content:center;text-decoration:none';a.textContent='تصفّح المنيو واطلب';ML.append(a)}
-  last=r.order.status;
+        cd.append(sb,msg)}}
+    slides.push(s3)}
+  car.replaceChildren(...slides);car.style.scrollBehavior='auto';car.scrollLeft=sx;
+  const dots=document.getElementById('dots');dots.replaceChildren();if(slides.length>1)for(let k=0;k<slides.length;k++)dots.append(mk('span','height:8px;border-radius:999px;background:var(--teal);transition:width .2s'));setDots();
+  // الأزرار والروابط
+  const lk=document.getElementById('links');lk.replaceChildren();
+  if(r.menu&&r.menu.count>0){const a=mk('a','');a.href=r.menu.url;a.className='btn lnk';a.innerHTML=${js(ICON_MENU)};a.append(mk('span','','المنيو'));lk.append(a)}
+  if(r.links&&r.links.map){const a=mk('a','');a.href=r.links.map;a.target='_blank';a.rel='noopener';a.className='btn alt lnk';a.innerHTML=${js(ICON_PIN)};a.append(mk('span','','الخريطة'));lk.append(a)}
+  const so=document.getElementById('soc');so.replaceChildren();
+  if(r.links)for(const[k,l]of[['instagram','إنستقرام'],['tiktok','تيك توك'],['snapchat','سناب']])if(r.links[k]){const a=mk('a','',l);a.href=r.links[k];a.target='_blank';a.rel='noopener';a.className='soc';so.append(a)}
+  last=st;
 }
 async function subscribePush(){
   const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
@@ -601,10 +638,10 @@ const dt=ms=>ms?new Date(ms).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',date
 async function go(){const k=document.getElementById('k').value||sessionStorage.getItem('ok')||'';const r=await fetch('/api/owner/shops',{headers:{'x-owner-key':k}});
 if(!r.ok){document.getElementById('e').textContent='المفتاح غير صحيح';sessionStorage.removeItem('ok');return}
 sessionStorage.setItem('ok',k);document.getElementById('lg').style.display='none';const d=await r.json();const o=document.getElementById('out');o.replaceChildren();
-o.append(E('p','color:var(--muted)','عدد المحلات: '+d.shops.length));
+o.append(E('p','color:var(--muted)','عدد المحلات: '+d.shops.length+' | إجمالي أرقام العملاء: '+d.shops.reduce((a,x)=>a+x.customers_count,0)));
 for(const s of d.shops){const c=E('div','margin-bottom:12px');c.className='card';
 c.append(E('h3','margin-bottom:6px',s.name));
-const rows=[['السجل التجاري',s.cr_number],['الجوال',s.owner_phone],['العنوان',s.address],['عدد الفروع',s.branches],['الآيبان',s.iban+(s.bank_holder?' · '+s.bank_holder:'')],['تاريخ التسجيل',dt(s.created_at)],['عدد الطلبات',s.orders_count],['آخر طلب',dt(s.last_order)],['رابط المنيو','/m/'+s.slug]];
+const rows=[['السجل التجاري',s.cr_number],['الجوال',s.owner_phone],['العنوان',s.address],['عدد الفروع',s.branches],['تاريخ التسجيل',dt(s.created_at)],['أرقام العملاء المسجلة',s.customers_count],['عدد الطلبات',s.orders_count],['إنستقرام',s.instagram||'-'],['تيك توك',s.tiktok||'-'],['سناب',s.snapchat||'-'],['الخريطة',s.map_url||'-'],['آخر طلب',dt(s.last_order)],['رابط المنيو','/m/'+s.slug]];
 for(const[a,b]of rows){const r=E('div','display:flex;gap:10px;padding:4px 0;border-top:1px solid var(--line)');const v=E('span','flex:1;word-break:break-word',String(b));v.dir='auto';r.append(E('span','flex:0 0 120px;color:var(--muted)',a),v);c.append(r)}
 o.append(c)}}
 document.getElementById('go').onclick=go;document.getElementById('k').onkeydown=e=>{if(e.key==='Enter')go()};
@@ -701,10 +738,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/shops' && req.method === 'POST') {
       if (limited('shop', ip, 5, 3600000, false) || limited('shoptry', ip, 60, 3600000)) return tooMany(res);
-      const v = validateProfile(await readBody(req)); if (v.error) return json(res, 400, { error: v.error });
+      const v = validateProfile(await readBody(req), true); if (v.error) return json(res, 400, { error: v.error });
       if (db.prepare('SELECT 1 FROM shops WHERE cr_number=?').get(v.cr)) return json(res, 400, { error: 'هذا السجل التجاري مسجل مسبقاً' });
       const slug = slugify(v.name), k = rand(16);
-      db.prepare('INSERT INTO shops(name,slug,admin_key,created_at,cr_number,owner_phone,address,branches,iban,bank_holder) VALUES(?,?,?,?,?,?,?,?,?,?)').run(v.name, slug, sha(k), Date.now(), v.cr, v.phone, v.address, v.branches, v.iban, v.holder);
+      db.prepare('INSERT INTO shops(name,slug,admin_key,created_at,cr_number,owner_phone,address,branches,map_url,instagram,tiktok,snapchat) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(v.name, slug, sha(k), Date.now(), v.cr, v.phone, v.address, v.branches, v.map_url || '', v.instagram || '', v.tiktok || '', v.snapchat || '');
       limited('shop', ip, 5, 3600000);
       return json(res, 201, { slug, key: k });
     }
@@ -713,7 +750,7 @@ const server = http.createServer(async (req, res) => {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
       const v = validateProfile(await readBody(req)); if (v.error) return json(res, 400, { error: v.error });
       if (db.prepare('SELECT 1 FROM shops WHERE cr_number=? AND id!=?').get(v.cr, s.id)) return json(res, 400, { error: 'هذا السجل التجاري مسجل مسبقاً' });
-      db.prepare('UPDATE shops SET name=?, cr_number=?, owner_phone=?, address=?, branches=?, iban=?, bank_holder=? WHERE id=?').run(v.name, v.cr, v.phone, v.address, v.branches, v.iban, v.holder, s.id);
+      db.prepare('UPDATE shops SET name=?, cr_number=?, owner_phone=?, address=?, branches=?, map_url=COALESCE(?,map_url), instagram=COALESCE(?,instagram), tiktok=COALESCE(?,tiktok), snapchat=COALESCE(?,snapchat) WHERE id=?').run(v.name, v.cr, v.phone, v.address, v.branches, v.map_url, v.instagram, v.tiktok, v.snapchat, s.id);
       publish('admin:' + s.id); return json(res, 200, { shop: profileOf(db.prepare('SELECT * FROM shops WHERE id=?').get(s.id)) });
     }
     if (p === '/owner' && req.method === 'GET') return OWNER_KEY ? html(res, ownerPage()) : json(res, 404, { error: 'not found' });
@@ -722,8 +759,8 @@ const server = http.createServer(async (req, res) => {
       if (limited('authfail', ip, 30, 600000, false)) return tooMany(res);
       const given = crypto.createHash('sha256').update(String(req.headers['x-owner-key'] || '')).digest();
       if (!crypto.timingSafeEqual(given, crypto.createHash('sha256').update(OWNER_KEY).digest())) { limited('authfail', ip, 30, 600000); return json(res, 401, { error: 'unauthorized' }); }
-      const rows = db.prepare('SELECT s.*, (SELECT COUNT(*) FROM orders o WHERE o.shop_id=s.id) AS orders_count, (SELECT MAX(o.created_at) FROM orders o WHERE o.shop_id=s.id) AS last_order FROM shops s ORDER BY s.id DESC').all();
-      return json(res, 200, { shops: rows.map((r) => ({ ...profileOf(r), created_at: r.created_at, orders_count: r.orders_count, last_order: r.last_order })) });
+      const rows = db.prepare('SELECT s.*, (SELECT COUNT(*) FROM orders o WHERE o.shop_id=s.id) AS orders_count, (SELECT MAX(o.created_at) FROM orders o WHERE o.shop_id=s.id) AS last_order, (SELECT COUNT(DISTINCT o.phone) FROM orders o WHERE o.shop_id=s.id AND LENGTH(COALESCE(o.phone,0))>0) AS customers_count FROM shops s ORDER BY s.id DESC').all();
+      return json(res, 200, { shops: rows.map((r) => ({ ...profileOf(r), created_at: r.created_at, orders_count: r.orders_count, last_order: r.last_order, customers_count: r.customers_count })) });
     }
     if (p === '/api/events/ticket' && req.method === 'POST') {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
@@ -946,7 +983,7 @@ const server = http.createServer(async (req, res) => {
       if (!o) return json(res, 404, { error: 'not found' });
       const s = db.prepare('SELECT * FROM shops WHERE id=?').get(o.shop_id);
       const mc = db.prepare('SELECT COUNT(*) AS c FROM menu_items WHERE shop_id=? AND available=1').get(o.shop_id).c;
-      return json(res, 200, { shop: s.name, brand: brandOf(s), menu: { url: '/m/' + s.slug, count: mc }, rating: { value: o.rating, google: o.rating > 0 ? s.google_url : '' }, order: pub(o), loyalty: { needed: s.stamps_needed, reward: s.reward, card: cardFor(o.shop_id, o.phone) } });
+      return json(res, 200, { shop: s.name, brand: brandOf(s), menu: { url: '/m/' + s.slug, count: mc }, links: linksOf(s), rating: { value: o.rating, google: o.rating > 0 ? s.google_url : '' }, order: pub(o), loyalty: { needed: s.stamps_needed, reward: s.reward, card: cardFor(o.shop_id, o.phone) } });
     }
     if ((m = p.match(/^\/api\/o\/([a-f0-9]+)\/rate$/)) && req.method === 'POST') {
       if (limited('rate', ip, 20, 600000)) return tooMany(res);
