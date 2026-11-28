@@ -1,0 +1,8 @@
+{
+  "name": "jeet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "جيت: نظام نداء العملاء من جوالهم",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node --no-warnings server.js" }
+}
