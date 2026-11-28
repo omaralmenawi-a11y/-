@@ -28,6 +28,9 @@ for (const col of ["mode TEXT NOT NULL DEFAULT ''", "mode_info TEXT NOT NULL DEF
 for (const col of ['stamps_needed INTEGER NOT NULL DEFAULT 6', "reward TEXT NOT NULL DEFAULT 'مشروب مجاني'"]) {
   try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
+for (const col of ['image BLOB', "image_mime TEXT NOT NULL DEFAULT ''", 'image_v INTEGER NOT NULL DEFAULT 0']) {
+  try { db.exec('ALTER TABLE menu_items ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
+}
 for (const col of ["brand_color TEXT NOT NULL DEFAULT ''", 'logo BLOB', "logo_mime TEXT NOT NULL DEFAULT ''", 'brand_v INTEGER NOT NULL DEFAULT 0', "google_url TEXT NOT NULL DEFAULT ''"]) {
   try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
@@ -218,7 +221,16 @@ function award(shop, order) {
 }
 const dayStr = (msAgo) => new Date(Date.now() - msAgo).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' });
 const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-const menuRow = (m) => ({ id: m.id, name: m.name, price: m.price, category: m.category, available: !!m.available });
+const MENU_COLS = 'id, shop_id, name, price, category, available, image_v, (image IS NOT NULL) AS has_img';
+const menuRow = (m) => ({ id: m.id, name: m.name, price: m.price, category: m.category, available: !!m.available, image: m.has_img ? '/img/' + m.id + '?v=' + m.image_v : null });
+const parseImage = (dataUrl, maxBytes = 150000) => {
+  const mm = /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!mm) return { error: 'صيغة الصورة غير مدعومة' };
+  const buf = Buffer.from(mm[1], 'base64');
+  if (buf.length > maxBytes) return { error: 'الصورة كبيرة، جرّب صورة أصغر' };
+  const mime = sniffImage(buf); if (!mime) return { error: 'الملف ليس صورة صحيحة' };
+  return { buf, mime };
+};
 function slugify(name) {
   const base = (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) || 'shop';
   let slug = base + '-' + rand(2);
@@ -346,10 +358,20 @@ function ordersTab(app){
 }
 function menuTab(app){
   const mn=el('input',{placeholder:'اسم الصنف'}),mp=el('input',{placeholder:'السعر',inputmode:'decimal'}),mc=el('input',{placeholder:'التصنيف (اختياري)'});
-  app.append(el('div',{class:'card',style:'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px'},el('div',{style:'flex:2 1 180px'},mn),el('div',{style:'flex:1 1 100px'},mp),el('div',{style:'flex:1 1 140px'},mc),el('button',{class:'btn',onclick:async()=>{if(!mn.value.trim())return mn.focus();await api('/api/menu','POST',{name:mn.value,price:mp.value,category:mc.value})}},'أضف للمنيو')));
+  const fi=el('input',{type:'file',accept:'image/*'}),err=el('p',{style:'margin:0;color:#9b2c2c;flex:1 1 100%;font-size:14px'});
+  app.append(el('div',{class:'card',style:'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px'},el('div',{style:'flex:2 1 180px'},mn),el('div',{style:'flex:1 1 100px'},mp),el('div',{style:'flex:1 1 140px'},mc),
+    el('label',{style:'flex:1 1 100%;font-size:14px'},'صورة الصنف (اختياري)',fi),
+    el('button',{class:'btn',onclick:async()=>{if(!mn.value.trim())return mn.focus();err.textContent='';let image;try{if(fi.files[0])image=await fileToImg(fi.files[0],480)}catch(e){err.textContent='تعذر قراءة الصورة';return}const r=await api('/api/menu','POST',{name:mn.value,price:mp.value,category:mc.value,image});if(r.error)err.textContent=r.error}},'أضف للمنيو'),err));
   if(!menu.length)app.append(el('p',{style:'color:var(--muted)'},'ما أضفت أصناف بعد.'));
-  for(const m of menu)app.append(el('div',{class:'card',style:'display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:8px'},el('strong',{style:'flex:2 1 160px'},m.name),el('span',{style:'flex:1 1 80px;color:var(--muted)'},m.price+' ر.س'),el('span',{style:'flex:1 1 80px;color:var(--muted)'},m.category||''),el('button',{class:'btn alt',onclick:()=>api('/api/menu/'+m.id+'/toggle','POST')},m.available?'إيقاف':'تفعيل'),el('button',{class:'btn alt',onclick:()=>api('/api/menu/'+m.id,'DELETE')},'حذف')));
+  for(const m of menu){
+    const pick=el('input',{type:'file',accept:'image/*',style:'display:none'});
+    pick.onchange=async()=>{if(!pick.files[0])return;try{const r=await api('/api/menu/'+m.id+'/image','POST',{image:await fileToImg(pick.files[0],480)});if(r.error)alert(r.error)}catch(e){alert('تعذر قراءة الصورة')}};
+    const th=m.image?el('img',{src:m.image,alt:'',style:'width:56px;height:56px;object-fit:cover;border-radius:12px'}):el('div',{style:'width:56px;height:56px;border-radius:12px;background:#EDF3F1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px'},'بدون');
+    app.append(el('div',{class:'card',style:'display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:8px'},th,el('strong',{style:'flex:2 1 140px'},m.name),el('span',{style:'flex:1 1 70px;color:var(--muted)'},m.price+' ر.س'),el('span',{style:'flex:1 1 70px;color:var(--muted)'},m.category||''),
+      pick,el('button',{class:'btn alt',onclick:()=>pick.click()},m.image?'غيّر الصورة':'أضف صورة'),m.image?el('button',{class:'btn alt',onclick:()=>api('/api/menu/'+m.id+'/image','POST',{remove:true})},'إزالة الصورة'):null,
+      el('button',{class:'btn alt',onclick:()=>api('/api/menu/'+m.id+'/toggle','POST')},m.available?'إيقاف':'تفعيل'),el('button',{class:'btn alt',onclick:()=>api('/api/menu/'+m.id,'DELETE')},'حذف')))}
 }
+async function fileToImg(f,max){const bm=await createImageBitmap(f),k=Math.min(1,max/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(bm.width*k));cv.height=Math.max(1,Math.round(bm.height*k));const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(bm,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',0.82)}
 let bd=null;
 function brandEditor(app){
   if(!bd)bd={color:loy.brand.color||'#0E6B6B',logo:loy.brand.logo,newLogo:null,remove:false,msg:''};
@@ -565,6 +587,7 @@ if(!items.length)L.append(E('p','color:var(--muted)','المنيو فاضي حا
 for(const m of items){if(m.category!==cat){cat=m.category;if(cat)L.append(E('h3','margin:20px 0 8px',cat))}
 const row=E('div','display:flex;align-items:center;gap:12px;margin-bottom:8px');row.className='card';
 const nm=E('div','flex:1 1 auto');nm.append(E('strong','',m.name),E('div','color:var(--muted);font-size:15px',m.price+' ر.س'));
+if(m.image){const im=E('img','width:68px;height:68px;object-fit:cover;border-radius:14px;flex:none');im.src=m.image;im.alt='';im.loading='lazy';row.append(im)}
 const minus=E('button','width:44px',' − ');minus.className='btn alt';minus.setAttribute('aria-label','إنقاص '+m.name);minus.onclick=()=>{cart[m.id]=Math.max(0,(cart[m.id]||0)-1);draw()};
 const plus=E('button','width:44px',' + ');plus.className='btn';plus.setAttribute('aria-label','زيادة '+m.name);plus.onclick=()=>{cart[m.id]=Math.min(20,(cart[m.id]||0)+1);draw()};
 row.append(nm,minus,E('strong','min-width:24px;text-align:center',String(cart[m.id]||0)),plus);L.append(row)}
@@ -602,6 +625,11 @@ const server = http.createServer(async (req, res) => {
       if ((m = p.match(/^\/s\/([\w-]+)$/))) { const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' }); if (process.env.ALLOW_NUMBER_LOOKUP === '1') return html(res, findPage(s.slug, s.name)); res.writeHead(302, { location: '/m/' + s.slug }); return res.end(); }
       if ((m = p.match(/^\/screen\/([\w-]+)$/))) return html(res, screenPage(m[1]));
       if ((m = p.match(/^\/m\/([\w-]+)$/))) return html(res, menuPage(m[1]));
+      if ((m = p.match(/^\/img\/(\d+)$/))) {
+        const im = db.prepare('SELECT image, image_mime FROM menu_items WHERE id=?').get(m[1]); if (!im || !im.image) return json(res, 404, { error: 'not found' });
+        res.writeHead(200, { 'content-type': im.image_mime, 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; sandbox" });
+        return res.end(Buffer.from(im.image));
+      }
       if ((m = p.match(/^\/logo\/([\w-]+)$/))) {
         const ls = shopBySlug(m[1]); if (!ls || !ls.logo) return json(res, 404, { error: 'not found' });
         res.writeHead(200, { 'content-type': ls.logo_mime, 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; sandbox" });
@@ -737,14 +765,26 @@ const server = http.createServer(async (req, res) => {
     // ----- المنيو (للكاشير) -----
     if (p === '/api/menu') {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
-      if (req.method === 'GET') return json(res, 200, { items: db.prepare('SELECT * FROM menu_items WHERE shop_id=? ORDER BY category, id').all(s.id).map(menuRow) });
+      if (req.method === 'GET') return json(res, 200, { items: db.prepare('SELECT ' + MENU_COLS + ' FROM menu_items WHERE shop_id=? ORDER BY category, id').all(s.id).map(menuRow) });
       if (req.method === 'POST') {
-        const b = await readBody(req); const name = String(b.name || '').trim().slice(0, 60);
+        const b = await readBody(req, 300000); const name = String(b.name || '').trim().slice(0, 60);
+        if (b.__big) return json(res, 413, { error: 'الصورة كبيرة، جرّب صورة أصغر' });
         const price = Math.max(0, Math.min(100000, parseFloat(b.price) || 0));
         if (!name) return json(res, 400, { error: 'اسم الصنف مطلوب' });
-        db.prepare('INSERT INTO menu_items(shop_id,name,price,category) VALUES(?,?,?,?)').run(s.id, name, price, String(b.category || '').trim().slice(0, 40));
+        let img = null; if (b.image) { img = parseImage(b.image); if (img.error) return json(res, 400, { error: img.error }); }
+        const ins = db.prepare('INSERT INTO menu_items(shop_id,name,price,category) VALUES(?,?,?,?)').run(s.id, name, price, String(b.category || '').trim().slice(0, 40));
+        if (img) db.prepare('UPDATE menu_items SET image=?, image_mime=?, image_v=? WHERE id=?').run(img.buf, img.mime, Date.now(), Number(ins.lastInsertRowid));
         publish('admin:' + s.id); return json(res, 201, { ok: true });
       }
+    }
+    if ((m = p.match(/^\/api\/menu\/(\d+)\/image$/)) && req.method === 'POST') {
+      const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
+      if (limited('img', ip, 60, 600000)) return tooMany(res);
+      const it = db.prepare('SELECT id FROM menu_items WHERE id=? AND shop_id=?').get(m[1], s.id); if (!it) return json(res, 404, { error: 'not found' });
+      const b = await readBody(req, 300000); if (b.__big) return json(res, 413, { error: 'الصورة كبيرة، جرّب صورة أصغر' });
+      if (b.remove) db.prepare("UPDATE menu_items SET image=NULL, image_mime='', image_v=? WHERE id=?").run(Date.now(), it.id);
+      else { const img = parseImage(b.image); if (img.error) return json(res, 400, { error: img.error }); db.prepare('UPDATE menu_items SET image=?, image_mime=?, image_v=? WHERE id=?').run(img.buf, img.mime, Date.now(), it.id); }
+      publish('admin:' + s.id); return json(res, 200, { ok: true });
     }
     if ((m = p.match(/^\/api\/menu\/(\d+)(\/toggle)?$/))) {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
@@ -761,7 +801,7 @@ const server = http.createServer(async (req, res) => {
     }
     if ((m = p.match(/^\/api\/m\/([\w-]+)$/)) && req.method === 'GET') {
       const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' });
-      const items = db.prepare('SELECT * FROM menu_items WHERE shop_id=? AND available=1 ORDER BY category, id').all(s.id).map(menuRow);
+      const items = db.prepare('SELECT ' + MENU_COLS + ' FROM menu_items WHERE shop_id=? AND available=1 ORDER BY category, id').all(s.id).map(menuRow);
       return json(res, 200, { shop: s.name, brand: brandOf(s), items });
     }
     if ((m = p.match(/^\/api\/m\/([\w-]+)\/order$/)) && req.method === 'POST') {
