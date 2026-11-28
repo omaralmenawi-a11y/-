@@ -22,13 +22,13 @@ CREATE TABLE IF NOT EXISTS menu_items(
   price REAL NOT NULL DEFAULT 0, category TEXT NOT NULL DEFAULT '', available INTEGER NOT NULL DEFAULT 1);
 `);
 for (const col of ["mode TEXT NOT NULL DEFAULT ''", "mode_info TEXT NOT NULL DEFAULT ''", 'total REAL NOT NULL DEFAULT 0',
-  "phone TEXT NOT NULL DEFAULT ''", 'stamped INTEGER NOT NULL DEFAULT 0', 'accepted_at INTEGER', "pay TEXT NOT NULL DEFAULT ''"]) {
+  "phone TEXT NOT NULL DEFAULT ''", 'stamped INTEGER NOT NULL DEFAULT 0', 'accepted_at INTEGER', "pay TEXT NOT NULL DEFAULT ''", 'rating INTEGER NOT NULL DEFAULT 0', "feedback TEXT NOT NULL DEFAULT ''"]) {
   try { db.exec('ALTER TABLE orders ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
 for (const col of ['stamps_needed INTEGER NOT NULL DEFAULT 6', "reward TEXT NOT NULL DEFAULT 'مشروب مجاني'"]) {
   try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
-for (const col of ["brand_color TEXT NOT NULL DEFAULT ''", 'logo BLOB', "logo_mime TEXT NOT NULL DEFAULT ''", 'brand_v INTEGER NOT NULL DEFAULT 0']) {
+for (const col of ["brand_color TEXT NOT NULL DEFAULT ''", 'logo BLOB', "logo_mime TEXT NOT NULL DEFAULT ''", 'brand_v INTEGER NOT NULL DEFAULT 0', "google_url TEXT NOT NULL DEFAULT ''"]) {
   try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
 db.exec(`
@@ -187,7 +187,7 @@ function readBody(req, max = 20000) {
 const shopByKey = (k) => (k ? db.prepare('SELECT * FROM shops WHERE admin_key=?').get(sha(k)) : null);
 const shopBySlug = (s) => db.prepare('SELECT * FROM shops WHERE slug=?').get(s);
 const MODES = { pickup: 'استلام من المحل', car: 'من السيارة', table: 'على الطاولة' };
-const PAYS = { cash: 'كاش عند الاستلام', card: 'بطاقة / مدى عند الاستلام' };
+const PAYS = { cash: 'كاش عند الاستلام', card: 'بطاقة / مدى عند الاستلام', applepay: 'Apple Pay عند الاستلام' };
 const pub = (o) => ({ id: o.id, number: o.number, item: o.item, status: o.status, token: o.token, mode: o.mode, mode_info: o.mode ? (MODES[o.mode] + (o.mode_info ? ': ' + o.mode_info : '')) : '', total: o.total, pay: PAYS[o.pay] || '' });
 function normPhone(v) {
   let d = String(v || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[^0-9]/g, '').replace(/^00/, '');
@@ -201,6 +201,8 @@ function sniffImage(b) {
   if (b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
   return null;
 }
+const GOOGLE_HOSTS = new Set(['google.com', 'www.google.com', 'maps.google.com', 'search.google.com', 'google.com.sa', 'www.google.com.sa', 'g.page', 'goo.gl', 'maps.app.goo.gl', 'g.co', 'share.google']);
+function googleUrlOk(u) { try { const x = new URL(u); return x.protocol === 'https:' && GOOGLE_HOSTS.has(x.hostname) && u.length <= 500; } catch { return false; } }
 function cardFor(shopId, phone) {
   if (!phone) return null;
   const r = db.prepare('SELECT stamps, rewards FROM loyalty WHERE shop_id=? AND phone=?').get(shopId, phone);
@@ -284,7 +286,7 @@ function signup(){
     el('h1',{},'سجّل محلك في جيت'),el('p',{style:'margin:0;color:var(--muted)'},'اكتب اسم المحل وابدأ استقبال الطلبات.'),name,
     el('button',{class:'btn',onclick:async()=>{if(!name.value.trim())return name.focus();const r=await fetch('/api/shops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:name.value})}).then(r=>r.json());localStorage.setItem('jeetKey',r.key);key=r.key;boot()}},'ابدأ')));
 }
-async function load(){orders=(await api('/api/orders')).orders;menu=(await api('/api/menu')).items;if(tab==='loyalty')loy=await api('/api/loyalty');if(tab==='reports')rep=await api('/api/reports?days='+days)}
+async function load(){orders=(await api('/api/orders')).orders;menu=(await api('/api/menu')).items;if(tab==='loyalty')loy=await api('/api/loyalty');if(tab==='ratings')rat=await api('/api/ratings');if(tab==='reports')rep=await api('/api/reports?days='+days)}
 async function showQr(path,title,caption){
   const r=await fetch(path,{headers:{'x-key':key}});if(!r.ok)return;const svg=await r.text();
   const old=document.getElementById('qrm');if(old)old.remove();
@@ -296,8 +298,8 @@ async function showQr(path,title,caption){
       el('div',{class:'noprint',style:'display:flex;gap:10px'},el('button',{class:'btn',onclick:()=>{document.body.classList.add('pq');window.print()}},'طباعة'),el('button',{class:'btn alt',onclick:close},'إغلاق'))));
   document.body.append(m);
 }
-let tab='orders',rep=null,loy=null,days=7;
-const TABS=[['orders','الطلبات'],['menu','المنيو'],['loyalty','الولاء'],['reports','التقارير']];
+let tab='orders',rep=null,loy=null,rat=null,days=7;
+const TABS=[['orders','الطلبات'],['menu','المنيو'],['loyalty','الولاء'],['ratings','التقييمات'],['reports','التقارير']];
 function render(){
   const app=$('#app');app.replaceChildren();
   app.append(
@@ -307,7 +309,7 @@ function render(){
         el('a',{href:'/screen/'+shop.slug,target:'_blank'},'شاشة الانتظار'),
         el('a',{href:'/m/'+shop.slug,target:'_blank'},'المنيو للعميل'))),
     el('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px'},TABS.map(([k,l])=>el('button',{class:'btn '+(tab===k?'':'alt'),onclick:async()=>{tab=k;await load();render()}},l))));
-  if(tab==='orders')ordersTab(app);else if(tab==='menu')menuTab(app);else if(tab==='loyalty')loyaltyTab(app);else reportsTab(app);
+  if(tab==='orders')ordersTab(app);else if(tab==='menu')menuTab(app);else if(tab==='loyalty')loyaltyTab(app);else if(tab==='ratings')ratingsTab(app);else reportsTab(app);
 }
 function ordersTab(app){
   const base=location.origin;
@@ -379,6 +381,21 @@ function loyaltyTab(app){
     c.rewards>0?el('span',{class:'badge ready'},'مكافآت: '+c.rewards):null,
     c.rewards>0?el('button',{class:'btn sun',onclick:async()=>{await api('/api/loyalty/redeem','POST',{phone:c.phone});loy=await api('/api/loyalty');render()}},'صرف المكافأة'):null));
 }
+function ratingsTab(app){
+  if(!rat)return app.append(el('p',{},'جاري التحميل...'));
+  const g=el('input',{value:rat.google_url||'',placeholder:'https://g.page/r/...',dir:'ltr'}),msg=el('p',{style:'margin:0;font-size:14px;flex:1 1 100%;color:#9b2c2c'});
+  app.append(el('div',{class:'card',style:'display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px'},
+    el('label',{style:'flex:1 1 260px;font-size:14px'},'رابط تقييم محلك في Google (يظهر للعميل بعد تقييمه)',g),
+    el('button',{class:'btn',onclick:async()=>{const r=await api('/api/ratings/settings','POST',{google_url:g.value});if(r.error){msg.textContent=r.error;return}msg.style.color='var(--teal)';msg.textContent='تم الحفظ';rat=await api('/api/ratings')}},'حفظ'),msg,
+    el('p',{style:'margin:0;color:var(--muted);font-size:13px;flex:1 1 100%'},'من Google Business Profile ← «اطلب تقييمات» انسخ الرابط. الرابط يظهر لكل العملاء، حسب سياسة Google ما نخفيه عن أصحاب التقييم المنخفض.')));
+  const tile=(t,v)=>el('div',{class:'card',style:'flex:1 1 150px'},el('div',{style:'color:var(--muted);font-size:14px'},t),el('strong',{style:'font-size:28px;font-family:Readex Pro,sans-serif'},String(v)));
+  app.append(el('div',{style:'display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px'},tile('متوسط التقييم',rat.avg==null?'-':rat.avg+' ★'),tile('عدد التقييمات',rat.count)));
+  const mx=Math.max(1,...rat.dist.map(d=>d.count));
+  app.append(el('div',{class:'card',style:'margin-bottom:16px'},el('h3',{style:'margin-bottom:8px'},'توزيع النجوم'),
+    [...rat.dist].reverse().map(d=>el('div',{style:'display:flex;align-items:center;gap:10px;padding:3px 0'},el('span',{style:'width:36px'},d.stars+' ★'),el('div',{style:'flex:1;background:#EDF3F1;border-radius:6px;height:12px'},el('div',{style:'width:'+Math.round(d.count/mx*100)+'%;background:#0E6B6B;height:12px;border-radius:6px'})),el('strong',{style:'width:30px;text-align:left'},String(d.count))))));
+  app.append(el('div',{class:'card'},el('h3',{style:'margin-bottom:8px'},'ملاحظات العملاء'),
+    rat.items.length?rat.items.map(i=>el('div',{style:'padding:8px 0;border-top:1px solid var(--line)'},el('strong',{},'طلب #'+i.number+' · '+'★'.repeat(i.rating)),el('span',{style:'color:var(--muted);font-size:13px;margin-inline-start:8px'},i.day),el('p',{style:'margin:4px 0 0'},i.feedback||'بدون ملاحظة'))):el('p',{style:'margin:0;color:var(--muted)'},'ما فيه ملاحظات بعد.')));
+}
 function reportsTab(app){
   if(!rep)return app.append(el('p',{},'جاري التحميل...'));
   app.append(el('div',{style:'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px'},
@@ -386,11 +403,14 @@ function reportsTab(app){
     el('button',{class:'btn alt',style:'margin-inline-start:auto',onclick:async()=>{const r=await fetch('/api/export.csv?days='+days,{headers:{'x-key':key}});const u=URL.createObjectURL(await r.blob());const a=el('a',{href:u,download:'jeet-orders.csv'});document.body.append(a);a.click();a.remove();URL.revokeObjectURL(u)}},'تصدير CSV')));
   const tile=(t,v)=>el('div',{class:'card',style:'flex:1 1 150px'},el('div',{style:'color:var(--muted);font-size:14px'},t),el('strong',{style:'font-size:28px;font-family:Readex Pro,sans-serif'},String(v)));
   const m=v=>v==null?'-':v+' د';
-  app.append(el('div',{style:'display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px'},tile('الطلبات',rep.total_orders),tile('تم تسليمها',rep.done_orders),tile('المبيعات (ر.س)',rep.revenue),tile('متوسط التجهيز',m(rep.avg_prep_min)),tile('متوسط وصول العميل',m(rep.avg_come_min))));
+  app.append(el('div',{style:'display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px'},tile('الطلبات',rep.total_orders),tile('تم تسليمها',rep.done_orders),tile('المبيعات (ر.س)',rep.revenue),tile('متوسط التجهيز',m(rep.avg_prep_min)),tile('متوسط وصول العميل',m(rep.avg_come_min)),tile('متوسط التقييم',rep.avg_rating==null?'-':rep.avg_rating+' ★')));
   const max=Math.max(1,...rep.by_day.map(d=>d.count));
   const bars=el('div',{style:'display:flex;align-items:flex-end;gap:'+(rep.by_day.length>60?'1px':'3px')+';height:140px;overflow-x:auto'});
   for(const d of rep.by_day)bars.append(el('div',{title:d.day+': '+d.count+' طلب',style:'flex:1 0 '+(rep.by_day.length>60?'3px':'10px')+';height:'+Math.max(2,Math.round(d.count/max*130))+'px;background:#0E6B6B;border-radius:4px 4px 0 0'}));
   app.append(el('div',{class:'card',style:'margin-bottom:16px'},el('h3',{style:'margin-bottom:12px'},'الطلبات حسب اليوم'),bars));
+  app.append(el('div',{class:'card',style:'margin-bottom:16px'},el('h3',{style:'margin-bottom:8px'},'طرق الدفع'),
+    el('div',{style:'display:flex;justify-content:space-between;padding:4px 0;color:var(--muted);font-size:14px'},el('span',{},'الطريقة'),el('span',{},'عدد الطلبات · المبيعات (ر.س)')),
+    rep.by_pay.length?rep.by_pay.map(t=>el('div',{style:'display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)'},el('span',{},t.pay),el('strong',{},t.count+' · '+t.revenue))):el('p',{style:'margin:0;color:var(--muted)'},'ما فيه طلبات بعد.')));
   app.append(el('div',{class:'card'},el('h3',{style:'margin-bottom:8px'},'الأكثر طلباً'),
     rep.top_items.length?rep.top_items.map(t=>el('div',{style:'display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)'},el('span',{},t.name),el('strong',{},t.qty))):el('p',{style:'margin:0;color:var(--muted)'},'تظهر الأصناف من طلبات المنيو الإلكتروني.')));
 }
@@ -399,13 +419,14 @@ boot();
 
 const orderPage = (token) => HEAD('طلبك', '<link rel="manifest" href="/manifest/' + token + '.json">') + `
 <div class="wrap" style="text-align:center;padding-top:48px"><div id="box" class="card" style="padding:36px 24px;display:flex;flex-direction:column;gap:14px;align-items:center"></div>
+<div id="rate" style="margin-top:16px;text-align:right"></div>
 <div id="loy" class="card" style="margin-top:16px;text-align:right"></div>
 <div id="menul" style="margin-top:16px"></div>
 <div id="pushbox" style="margin-top:16px"></div>
 <button class="btn alt" id="snd" style="margin-top:18px">فعّل الصوت والاهتزاز</button></div>
 <script>
 ${CARD_JS}
-const token=${js(token)};let last=null,ctx=null;
+const token=${js(token)};let last=null,ctx=null,rsel=0,rfb='';
 function beep(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.25,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+.3);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.3)})}catch{}}
 document.getElementById('snd').onclick=function(){beep();this.textContent='تم التفعيل';this.disabled=true};
 async function load(){
@@ -442,6 +463,20 @@ async function load(){
     b.onclick=async()=>{const x=await fetch('/api/o/'+token+'/phone',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:inp.value})}).then(r=>r.json());if(x.error)msg.textContent=x.error;else load()};
     L.append(b,msg)}
   else L.hidden=true;
+  const RT=document.getElementById('rate');RT.replaceChildren();RT.hidden=true;
+  if(r.order.status==='done'&&r.rating){RT.hidden=false;const c=document.createElement('div');c.className='card';RT.append(c);
+    const add=(t,tag,css)=>{const e=document.createElement(tag);e.textContent=t;if(css)e.style.cssText=css;c.append(e);return e};
+    if(r.rating.value>0){add('شكراً لتقييمك','h3','margin-bottom:6px');add('★'.repeat(r.rating.value)+'☆'.repeat(5-r.rating.value),'div','font-size:26px;color:#E0A100');
+      if(r.rating.google){const a=document.createElement('a');a.href=r.rating.google;a.target='_blank';a.rel='noopener';a.className='btn alt';a.style.cssText='display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px';a.textContent='شاركنا رأيك على Google';c.append(a)}}
+    else{add('كيف كانت تجربتك؟','h3','margin-bottom:8px');const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;direction:ltr;justify-content:center';
+      for(let n=1;n<=5;n++){const b=document.createElement('button');b.textContent='★';b.setAttribute('aria-label',n+' من 5');b.style.cssText='border:0;background:none;font-size:42px;line-height:1;padding:2px 4px;color:'+(n<=rsel?'#E0A100':'#C9D6D3');b.onclick=()=>{rsel=n;load()};row.append(b)}
+      c.append(row);
+      if(rsel>0){const ta=document.createElement('textarea');ta.maxLength=300;ta.rows=3;ta.placeholder=rsel<=3?'وش نقدر نحسّن؟ (اختياري)':'ملاحظتك (اختياري)';ta.value=rfb;ta.oninput=()=>{rfb=ta.value};
+        ta.style.cssText='width:100%;margin-top:10px;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit';c.append(ta);
+        const msg=document.createElement('p');msg.style.cssText='margin:6px 0 0;color:#9b2c2c';
+        const sb=document.createElement('button');sb.className='btn';sb.style.cssText='width:100%;margin-top:10px';sb.textContent='أرسل التقييم';
+        sb.onclick=async()=>{const x=await fetch('/api/o/'+token+'/rate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({rating:rsel,feedback:rfb})}).then(r=>r.json());if(x.error)msg.textContent=x.error;else{rsel=0;rfb='';load()}};
+        c.append(sb,msg)}}}
   const ML=document.getElementById('menul');ML.replaceChildren();
   if(r.menu&&r.menu.count>0){const a=document.createElement('a');a.href=r.menu.url;a.className='btn alt';a.style.cssText='display:flex;align-items:center;justify-content:center;text-decoration:none';a.textContent='تصفّح المنيو واطلب';ML.append(a)}
   last=r.order.status;
@@ -513,7 +548,7 @@ const menuPage = (slug) => HEAD('المنيو') + `
 <button class="btn" id="send"></button><p id="err" style="margin:0;color:#9b2c2c"></p></div></div>
 <script>
 const slug=${js(slug)};const cart={};let items=[],mode='pickup',pay='';
-const PAYS={cash:'كاش',card:'بطاقة / مدى'};
+const PAYS={cash:'كاش',card:'بطاقة / مدى',applepay:'Apple Pay'};
 const MODES={pickup:['استلام من المحل',''],car:['من السيارة','وصف السيارة ولونها'],table:['على الطاولة','رقم الطاولة']};
 const E=(t,s,x)=>{const e=document.createElement(t);if(s)e.style.cssText=s;if(x!=null)e.textContent=x;return e};
 async function init(){const r=await fetch('/api/m/'+slug).then(r=>r.json());if(r.error){document.body.textContent='المنيو غير موجود';return}
@@ -681,7 +716,13 @@ const server = http.createServer(async (req, res) => {
       let revenue = 0;
       for (const o of rows) { const d = byDay.get(o.day); if (d) { d.count++; if (o.status === 'done') d.revenue += o.total; } if (o.status === 'done') revenue += o.total; }
       const top = db.prepare('SELECT oi.name AS name, SUM(oi.qty) AS qty FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.shop_id=? AND o.day>=? GROUP BY oi.name ORDER BY qty DESC LIMIT 5').all(s.id, cutoff);
-      return json(res, 200, { days, total_orders: rows.length, done_orders: rows.filter((o) => o.status === 'done').length, revenue,
+      const payLabel = (v) => PAYS[v] ? PAYS[v].replace(' عند الاستلام', '') : 'غير محدد';
+      const byPayMap = new Map();
+      for (const o of rows) { const k = PAYS[o.pay] ? o.pay : ''; const e = byPayMap.get(k) || { pay: payLabel(k), count: 0, revenue: 0 }; e.count++; if (o.status === 'done') e.revenue += o.total; byPayMap.set(k, e); }
+      const by_pay = [...byPayMap.values()].sort((a, b) => b.count - a.count);
+      const rated = rows.filter((o) => o.rating > 0);
+      const avg_rating = rated.length ? Math.round(rated.reduce((x, o) => x + o.rating, 0) / rated.length * 10) / 10 : null;
+      return json(res, 200, { days, by_pay, avg_rating, rated_count: rated.length, total_orders: rows.length, done_orders: rows.filter((o) => o.status === 'done').length, revenue,
         avg_prep_min: avg(prep), avg_come_min: avg(come), by_day: [...byDay.values()], top_items: top });
     }
     if (p === '/api/export.csv' && req.method === 'GET') {
@@ -793,7 +834,33 @@ const server = http.createServer(async (req, res) => {
       if (!o) return json(res, 404, { error: 'not found' });
       const s = db.prepare('SELECT * FROM shops WHERE id=?').get(o.shop_id);
       const mc = db.prepare('SELECT COUNT(*) AS c FROM menu_items WHERE shop_id=? AND available=1').get(o.shop_id).c;
-      return json(res, 200, { shop: s.name, brand: brandOf(s), menu: { url: '/m/' + s.slug, count: mc }, order: pub(o), loyalty: { needed: s.stamps_needed, reward: s.reward, card: cardFor(o.shop_id, o.phone) } });
+      return json(res, 200, { shop: s.name, brand: brandOf(s), menu: { url: '/m/' + s.slug, count: mc }, rating: { value: o.rating, google: o.rating > 0 ? s.google_url : '' }, order: pub(o), loyalty: { needed: s.stamps_needed, reward: s.reward, card: cardFor(o.shop_id, o.phone) } });
+    }
+    if ((m = p.match(/^\/api\/o\/([a-f0-9]+)\/rate$/)) && req.method === 'POST') {
+      if (limited('rate', ip, 20, 600000)) return tooMany(res);
+      const o = db.prepare('SELECT * FROM orders WHERE token=?').get(m[1]);
+      if (!o) return json(res, 404, { error: 'not found' });
+      const b = await readBody(req); const rating = Math.floor(Number(b.rating));
+      if (!(rating >= 1 && rating <= 5)) return json(res, 400, { error: 'اختر عدد النجوم' });
+      if (o.status !== 'done') return json(res, 400, { error: 'تقدر تقيّم بعد استلام الطلب' });
+      const fb = String(b.feedback || '').trim().slice(0, 300);
+      const r = db.prepare("UPDATE orders SET rating=?, feedback=? WHERE id=? AND rating=0 AND status='done'").run(rating, fb, o.id);
+      if (!r.changes) return json(res, 400, { error: 'تم تقييم هذا الطلب' });
+      publish('order:' + o.token); publish('admin:' + o.shop_id); return json(res, 200, { ok: true });
+    }
+    if (p === '/api/ratings' && req.method === 'GET') {
+      const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
+      const agg = db.prepare('SELECT COUNT(*) AS c, AVG(rating) AS a FROM orders WHERE shop_id=? AND rating>0').get(s.id);
+      const dist = [1, 2, 3, 4, 5].map((n) => ({ stars: n, count: db.prepare('SELECT COUNT(*) AS c FROM orders WHERE shop_id=? AND rating=?').get(s.id, n).c }));
+      const items = db.prepare("SELECT number, day, rating, feedback FROM orders WHERE shop_id=? AND rating>0 AND (rating<=3 OR feedback!='') ORDER BY id DESC LIMIT 50").all(s.id);
+      return json(res, 200, { google_url: s.google_url, count: agg.c, avg: agg.c ? Math.round(agg.a * 10) / 10 : null, dist, items });
+    }
+    if (p === '/api/ratings/settings' && req.method === 'POST') {
+      const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
+      const u = String((await readBody(req)).google_url || '').trim();
+      if (u && !googleUrlOk(u)) return json(res, 400, { error: 'الرابط لازم يكون رابط تقييم من Google (يبدأ بـ https://)' });
+      db.prepare('UPDATE shops SET google_url=? WHERE id=?').run(u, s.id);
+      return json(res, 200, { ok: true });
     }
     if ((m = p.match(/^\/api\/o\/([a-f0-9]+)\/coming$/)) && req.method === 'POST') {
       if (limited('coming', ip, 30, 60000)) return tooMany(res);
