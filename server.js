@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS menu_items(
   price REAL NOT NULL DEFAULT 0, category TEXT NOT NULL DEFAULT '', available INTEGER NOT NULL DEFAULT 1);
 `);
 for (const col of ["mode TEXT NOT NULL DEFAULT ''", "mode_info TEXT NOT NULL DEFAULT ''", 'total REAL NOT NULL DEFAULT 0',
-  "phone TEXT NOT NULL DEFAULT ''", 'stamped INTEGER NOT NULL DEFAULT 0', 'accepted_at INTEGER']) {
+  "phone TEXT NOT NULL DEFAULT ''", 'stamped INTEGER NOT NULL DEFAULT 0', 'accepted_at INTEGER', "pay TEXT NOT NULL DEFAULT ''"]) {
   try { db.exec('ALTER TABLE orders ADD COLUMN ' + col); } catch { /* موجود مسبقاً */ }
 }
 for (const col of ['stamps_needed INTEGER NOT NULL DEFAULT 6', "reward TEXT NOT NULL DEFAULT 'مشروب مجاني'"]) {
@@ -187,7 +187,8 @@ function readBody(req, max = 20000) {
 const shopByKey = (k) => (k ? db.prepare('SELECT * FROM shops WHERE admin_key=?').get(sha(k)) : null);
 const shopBySlug = (s) => db.prepare('SELECT * FROM shops WHERE slug=?').get(s);
 const MODES = { pickup: 'استلام من المحل', car: 'من السيارة', table: 'على الطاولة' };
-const pub = (o) => ({ id: o.id, number: o.number, item: o.item, status: o.status, token: o.token, mode: o.mode, mode_info: o.mode ? (MODES[o.mode] + (o.mode_info ? ': ' + o.mode_info : '')) : '', total: o.total });
+const PAYS = { cash: 'كاش عند الاستلام', card: 'بطاقة / مدى عند الاستلام' };
+const pub = (o) => ({ id: o.id, number: o.number, item: o.item, status: o.status, token: o.token, mode: o.mode, mode_info: o.mode ? (MODES[o.mode] + (o.mode_info ? ': ' + o.mode_info : '')) : '', total: o.total, pay: PAYS[o.pay] || '' });
 function normPhone(v) {
   let d = String(v || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[^0-9]/g, '').replace(/^00/, '');
   if (/^05\d{8}$/.test(d)) d = '966' + d.slice(1); else if (/^5\d{8}$/.test(d)) d = '966' + d;
@@ -268,7 +269,7 @@ const adminPage = () => HEAD('لوحة جيت') + `
 <script>
 ${CARD_JS}
 const $=(s,r=document)=>r.querySelector(s);
-const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==='class')e.className=v;else if(x.startsWith('on'))e[x]=v;else e.setAttribute(x,v)}k.flat().forEach(c=>e.append(c));return e};
+const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==='class')e.className=v;else if(x.startsWith('on'))e[x]=v;else e.setAttribute(x,v)}k.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c)});return e};
 let key=localStorage.getItem('jeetKey'),shop=null,orders=[],menu=[],es=null;
 const api=(p,m='GET',b)=>fetch(p,{method:m,headers:{'content-type':'application/json','x-key':key||''},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
 async function boot(){
@@ -284,14 +285,14 @@ function signup(){
     el('button',{class:'btn',onclick:async()=>{if(!name.value.trim())return name.focus();const r=await fetch('/api/shops',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:name.value})}).then(r=>r.json());localStorage.setItem('jeetKey',r.key);key=r.key;boot()}},'ابدأ')));
 }
 async function load(){orders=(await api('/api/orders')).orders;menu=(await api('/api/menu')).items;if(tab==='loyalty')loy=await api('/api/loyalty');if(tab==='reports')rep=await api('/api/reports?days='+days)}
-async function showQr(id,num){
-  const r=await fetch('/api/orders/'+id+'/qr.svg',{headers:{'x-key':key}});if(!r.ok)return;const svg=await r.text();
+async function showQr(path,title,caption){
+  const r=await fetch(path,{headers:{'x-key':key}});if(!r.ok)return;const svg=await r.text();
   const old=document.getElementById('qrm');if(old)old.remove();
   const close=()=>{m.remove();document.body.classList.remove('pq')};
-  const img=el('img',{alt:'كود QR للطلب',src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),style:'width:min(70vw,320px);height:auto'});
+  const img=el('img',{alt:'كود QR',src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),style:'width:min(70vw,320px);height:auto'});
   const m=el('div',{id:'qrm',style:'position:fixed;inset:0;background:rgba(11,42,46,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10',onclick:e=>{if(e.target===m)close()}},
     el('div',{class:'card',style:'text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:420px'},
-      el('h2',{},shop.name),el('strong',{style:'font-size:40px'},'#'+num),img,el('p',{style:'margin:0;color:var(--muted)'},'امسح الكود بكاميرا الجوال لمتابعة طلبك'),
+      el('h2',{},shop.name),el('strong',{style:'font-size:34px'},title),img,el('p',{style:'margin:0;color:var(--muted)'},caption),
       el('div',{class:'noprint',style:'display:flex;gap:10px'},el('button',{class:'btn',onclick:()=>{document.body.classList.add('pq');window.print()}},'طباعة'),el('button',{class:'btn alt',onclick:close},'إغلاق'))));
   document.body.append(m);
 }
@@ -304,7 +305,6 @@ function render(){
       el('h1',{},shop.name),
       el('div',{style:'display:flex;gap:14px;flex-wrap:wrap;font-size:15px'},
         el('a',{href:'/screen/'+shop.slug,target:'_blank'},'شاشة الانتظار'),
-        el('a',{href:'/s/'+shop.slug,target:'_blank'},'صفحة العميل'),
         el('a',{href:'/m/'+shop.slug,target:'_blank'},'المنيو للعميل'))),
     el('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px'},TABS.map(([k,l])=>el('button',{class:'btn '+(tab===k?'':'alt'),onclick:async()=>{tab=k;await load();render()}},l))));
   if(tab==='orders')ordersTab(app);else if(tab==='menu')menuTab(app);else if(tab==='loyalty')loyaltyTab(app);else reportsTab(app);
@@ -314,8 +314,12 @@ function ordersTab(app){
   const item=el('input',{placeholder:'اسم الطلب (اختياري)، مثال: لاتيه'});
   const ph=el('input',{placeholder:'جوال العميل للولاء (اختياري)',inputmode:'tel'});
   const err=el('p',{style:'margin:0;color:#9b2c2c;flex:1 1 100%'});
-  const add=async()=>{const r=await api('/api/orders','POST',{item:item.value,phone:ph.value});if(r.error){err.textContent=r.error;return}item.value='';ph.value='';item.focus();showQr(r.id,r.number)};
+  const add=async()=>{const r=await api('/api/orders','POST',{item:item.value,phone:ph.value});if(r.error){err.textContent=r.error;return}item.value='';ph.value='';item.focus()};
   item.onkeydown=e=>{if(e.key==='Enter')add()};
+  app.append(el('div',{class:'card',style:'display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px;background:#E3F4EE'},
+    el('div',{style:'flex:1 1 240px'},el('strong',{},'كود المحل (مرة وحدة لكل العملاء)'),
+      el('p',{style:'margin:4px 0 0;color:var(--muted);font-size:14px'},'اطبعه وحطه عند الكاشير أو على الطاولات. العميل يمسحه، يشوف المنيو، يطلب، وطلبه يوصلك هنا وتتابعه هو من جواله.')),
+    el('button',{class:'btn',onclick:()=>showQr('/api/m/'+shop.slug+'/qr.svg','كود المنيو','امسح الكود بكاميرا الجوال لتشوف المنيو وتطلب')},'اعرض كود المحل')));
   app.append(el('div',{class:'card',style:'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px'},
     el('div',{style:'flex:2 1 200px'},item),el('div',{style:'flex:1 1 160px'},ph),el('button',{class:'btn',onclick:add},'طلب جديد'),err));
   const groups=[['new','طلبات جديدة'],['preparing','قيد التحضير'],['ready','تم النداء'],['coming','العميل جاي']];
@@ -327,16 +331,16 @@ function ordersTab(app){
       const link=base+'/o/'+o.token;
       app.append(el('div',{class:'card',style:'display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:10px'},
         el('strong',{style:'font-size:24px;min-width:56px'},'#'+o.number),
-        el('span',{style:'flex:1 1 160px;color:var(--muted)'},(o.item||'بدون اسم')+(o.mode_info?' · '+o.mode_info:'')+(o.total?' · '+o.total+' ر.س':'')),
+        el('span',{style:'flex:1 1 160px;color:var(--muted)'},(o.item||'بدون اسم')+(o.mode_info?' · '+o.mode_info:'')+(o.total?' · '+o.total+' ر.س':'')+(o.pay?' · '+o.pay:'')),
         el('span',{class:'badge '+o.status},label),
         st==='new'?el('button',{class:'btn',onclick:()=>api('/api/orders/'+o.id+'/accept','POST')},'قبول'):null,
         st==='preparing'?el('button',{class:'btn sun',onclick:()=>api('/api/orders/'+o.id+'/ready','POST')},'جاهز'):null,
         st!=='preparing'&&st!=='new'?el('button',{class:'btn',onclick:()=>api('/api/orders/'+o.id+'/done','POST')},'تم التسليم'):null,
-        el('button',{class:'btn alt',onclick:()=>showQr(o.id,o.number)},'الكود'),
+        el('button',{class:'btn alt',onclick:()=>showQr('/api/orders/'+o.id+'/qr.svg','#'+o.number,'امسح الكود لمتابعة هذا الطلب')},'كود الطلب'),
         el('button',{class:'btn alt',onclick:async e=>{try{await navigator.clipboard.writeText(link);e.target.textContent='تم النسخ'}catch{prompt('رابط العميل',link)}}},'نسخ الرابط')));
     }
   }
-  app.append(el('p',{style:'color:var(--muted);font-size:14px;margin-top:24px'},'كل طلب له كود QR خاص به: اضغط «الكود» وأره للعميل أو اطبعه مع الفاتورة.'));
+  app.append(el('p',{style:'color:var(--muted);font-size:14px;margin-top:24px'},'الطلبات من المنيو تجي لحالها. أما الطلب اللي تنشئه بنفسك من هنا، فتقدر تعطي العميل كود خاص به عن طريق «كود الطلب»، أو تناديه من شاشة الانتظار.'));
 }
 function menuTab(app){
   const mn=el('input',{placeholder:'اسم الصنف'}),mp=el('input',{placeholder:'السعر',inputmode:'decimal'}),mc=el('input',{placeholder:'التصنيف (اختياري)'});
@@ -396,6 +400,7 @@ boot();
 const orderPage = (token) => HEAD('طلبك', '<link rel="manifest" href="/manifest/' + token + '.json">') + `
 <div class="wrap" style="text-align:center;padding-top:48px"><div id="box" class="card" style="padding:36px 24px;display:flex;flex-direction:column;gap:14px;align-items:center"></div>
 <div id="loy" class="card" style="margin-top:16px;text-align:right"></div>
+<div id="menul" style="margin-top:16px"></div>
 <div id="pushbox" style="margin-top:16px"></div>
 <button class="btn alt" id="snd" style="margin-top:18px">فعّل الصوت والاهتزاز</button></div>
 <script>
@@ -412,6 +417,7 @@ async function load(){
   document.body.style.background=isReady?RC:'#F7FBF9';document.body.style.color=isReady?ink(RC):'';
   if(r.brand.logo){const i=document.createElement('img');i.src=r.brand.logo;i.alt='';i.style.cssText='width:64px;height:64px;object-fit:contain;border-radius:16px';box.append(i)}
   mk(r.shop+' · طلب #'+r.order.number,'span','color:'+(isReady?'inherit':'var(--muted)'));
+  if(r.order.pay&&r.order.status!=='done')mk('الدفع: '+r.order.pay,'span','font-size:14px;opacity:.85');
   if(r.order.status==='new'){mk('تم استلام طلبك','h1');mk('بانتظار قبول المحل...','p','margin:0;color:var(--muted)')}
   else if(r.order.status==='preparing'){mk('قيد التحضير','h1');mk('اجلس براحتك، بننادي عليك.','p','margin:0;color:var(--muted)')}
   else if(r.order.status==='ready'){const b=document.createElement('div');b.className='shake';b.innerHTML=${js(BELL)};box.append(b);mk('طلبك جاهز!','h1');mk('تعال استلمه من الكاونتر','p','margin:0');
@@ -436,6 +442,8 @@ async function load(){
     b.onclick=async()=>{const x=await fetch('/api/o/'+token+'/phone',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:inp.value})}).then(r=>r.json());if(x.error)msg.textContent=x.error;else load()};
     L.append(b,msg)}
   else L.hidden=true;
+  const ML=document.getElementById('menul');ML.replaceChildren();
+  if(r.menu&&r.menu.count>0){const a=document.createElement('a');a.href=r.menu.url;a.className='btn alt';a.style.cssText='display:flex;align-items:center;justify-content:center;text-decoration:none';a.textContent='تصفّح المنيو واطلب';ML.append(a)}
   last=r.order.status;
 }
 async function subscribePush(){
@@ -494,21 +502,26 @@ load();new EventSource('/api/events/screen/${slug}').onmessage=load;
 const homePage = () => HEAD('جيت') + `<div class="wrap" style="padding-top:60px"><div class="card" style="display:flex;flex-direction:column;gap:14px"><h1>جيت</h1><p style="margin:0;color:var(--muted)">نظام نداء العملاء من جوالهم.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/admin">لوحة الكاشير</a></div></div></body></html>`;
 
 const menuPage = (slug) => HEAD('المنيو') + `
-<div class="wrap" style="padding-bottom:200px"><h1 id="t" style="margin:8px 0 4px"></h1><p style="margin:0 0 16px;color:var(--muted)">اختر أصنافك وأرسل طلبك، وبننادي عليك لما يجهز.</p><div id="list"></div></div>
+<div class="wrap" style="padding-bottom:200px"><div id="hd" style="display:flex;align-items:center;gap:12px;margin:8px 0 4px"><h1 id="t" style="margin:0"></h1></div><p style="margin:0 0 16px;color:var(--muted)">اختر أصنافك وأرسل طلبك، وبننادي عليك لما يجهز.</p><div id="list"></div></div>
 <div id="bar" style="position:fixed;inset:auto 0 0 0;background:#fff;border-top:1px solid var(--line);padding:14px 16px;display:none">
 <div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;gap:8px;flex-wrap:wrap" id="modes"></div>
+<div style="font-size:14px;color:var(--muted)">طريقة الدفع (تدفع لما تجي المحل)</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap" id="pays"></div>
 <input id="info" placeholder="" style="display:none">
 <input id="ph" inputmode="tel" placeholder="جوالك لبطاقة الولاء (اختياري)">
 <button class="btn" id="send"></button><p id="err" style="margin:0;color:#9b2c2c"></p></div></div>
 <script>
-const slug=${js(slug)};const cart={};let items=[],mode='pickup';
+const slug=${js(slug)};const cart={};let items=[],mode='pickup',pay='';
+const PAYS={cash:'كاش',card:'بطاقة / مدى'};
 const MODES={pickup:['استلام من المحل',''],car:['من السيارة','وصف السيارة ولونها'],table:['على الطاولة','رقم الطاولة']};
 const E=(t,s,x)=>{const e=document.createElement(t);if(s)e.style.cssText=s;if(x!=null)e.textContent=x;return e};
 async function init(){const r=await fetch('/api/m/'+slug).then(r=>r.json());if(r.error){document.body.textContent='المنيو غير موجود';return}
-document.getElementById('t').textContent=r.shop;items=r.items;draw();
+document.getElementById('t').textContent=r.shop;if(r.brand.color)document.documentElement.style.setProperty('--teal',r.brand.color);if(r.brand.logo){const i=document.createElement('img');i.src=r.brand.logo;i.alt='';i.style.cssText='width:52px;height:52px;object-fit:contain;border-radius:14px';document.getElementById('hd').prepend(i)}items=r.items;draw();
 const md=document.getElementById('modes');for(const k in MODES){const b=E('button','',MODES[k][0]);b.className='btn alt';b.onclick=()=>{mode=k;modes()};b.dataset.k=k;md.append(b)}modes();
+const pd=document.getElementById('pays');for(const k in PAYS){const b=E('button','',PAYS[k]);b.className='btn alt';b.onclick=()=>{pay=k;pays()};b.dataset.k=k;pd.append(b)}pays();
 document.getElementById('send').onclick=send}
+function pays(){for(const b of document.querySelectorAll('#pays button')){b.style.background=b.dataset.k===pay?'#FFC93C':'#fff'}}
 function modes(){const i=document.getElementById('info');for(const b of document.querySelectorAll('#modes button')){b.style.background=b.dataset.k===mode?'#FFC93C':'#fff'}
 i.style.display=mode==='pickup'?'none':'block';i.placeholder=MODES[mode][1]}
 function total(){return items.reduce((s,m)=>s+(cart[m.id]||0)*m.price,0)}
@@ -525,7 +538,8 @@ document.getElementById('send').textContent='أرسل الطلب · '+total()+' 
 async function send(){const err=document.getElementById('err');err.textContent='';
 const lines=Object.entries(cart).filter(e=>e[1]>0).map(e=>({id:+e[0],qty:e[1]}));
 const info=document.getElementById('info').value.trim();if(mode!=='pickup'&&!info){err.textContent='اكتب '+MODES[mode][1];return}
-const r=await fetch('/api/m/'+slug+'/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:lines,mode,info,phone:document.getElementById('ph').value})}).then(r=>r.json());
+if(!pay){err.textContent='اختر طريقة الدفع';return}
+const r=await fetch('/api/m/'+slug+'/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:lines,mode,info,pay,phone:document.getElementById('ph').value})}).then(r=>r.json());
 if(r.token)location.href='/o/'+r.token;else err.textContent=r.error||'تعذر إرسال الطلب'}
 init();
 </script></body></html>`;
@@ -550,7 +564,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/') return html(res, homePage());
       if (p === '/admin') return html(res, adminPage());
       if ((m = p.match(/^\/o\/([a-f0-9]+)$/))) return html(res, orderPage(m[1]));
-      if ((m = p.match(/^\/s\/([\w-]+)$/))) { const s = shopBySlug(m[1]); return s ? html(res, process.env.ALLOW_NUMBER_LOOKUP === '1' ? findPage(s.slug, s.name) : scanPage(s.slug, s.name)) : json(res, 404, { error: 'not found' }); }
+      if ((m = p.match(/^\/s\/([\w-]+)$/))) { const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' }); if (process.env.ALLOW_NUMBER_LOOKUP === '1') return html(res, findPage(s.slug, s.name)); res.writeHead(302, { location: '/m/' + s.slug }); return res.end(); }
       if ((m = p.match(/^\/screen\/([\w-]+)$/))) return html(res, screenPage(m[1]));
       if ((m = p.match(/^\/m\/([\w-]+)$/))) return html(res, menuPage(m[1]));
       if ((m = p.match(/^\/logo\/([\w-]+)$/))) {
@@ -674,8 +688,8 @@ const server = http.createServer(async (req, res) => {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
       const days = [7, 30, 90, 365].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
       const rows = db.prepare('SELECT * FROM orders WHERE shop_id=? AND day>=? ORDER BY id').all(s.id, dayStr((days - 1) * 864e5));
-      const head = ['التاريخ', 'رقم الطلب', 'الطلب', 'الحالة', 'طريقة الاستلام', 'المجموع', 'الجوال'];
-      const lines = [head.map(csvCell).join(',')].concat(rows.map((o) => [o.day, o.number, o.item, o.status, MODES[o.mode] || '', o.total, o.phone].map(csvCell).join(',')));
+      const head = ['التاريخ', 'رقم الطلب', 'الطلب', 'الحالة', 'طريقة الاستلام', 'طريقة الدفع', 'المجموع', 'الجوال'];
+      const lines = [head.map(csvCell).join(',')].concat(rows.map((o) => [o.day, o.number, o.item, o.status, MODES[o.mode] || '', PAYS[o.pay] || '', o.total, o.phone].map(csvCell).join(',')));
       res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="jeet-orders.csv"' });
       return res.end('﻿' + lines.join('\r\n'));
     }
@@ -699,10 +713,15 @@ const server = http.createServer(async (req, res) => {
       publish('admin:' + s.id); return json(res, 200, { ok: true });
     }
     // ----- المنيو والطلب (للعميل) -----
+    if ((m = p.match(/^\/api\/m\/([\w-]+)\/qr\.svg$/)) && req.method === 'GET') {
+      const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' });
+      res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(qrSvg(baseUrl(req) + '/m/' + s.slug));
+    }
     if ((m = p.match(/^\/api\/m\/([\w-]+)$/)) && req.method === 'GET') {
       const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' });
       const items = db.prepare('SELECT * FROM menu_items WHERE shop_id=? AND available=1 ORDER BY category, id').all(s.id).map(menuRow);
-      return json(res, 200, { shop: s.name, items });
+      return json(res, 200, { shop: s.name, brand: brandOf(s), items });
     }
     if ((m = p.match(/^\/api\/m\/([\w-]+)\/order$/)) && req.method === 'POST') {
       const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' });
@@ -711,6 +730,7 @@ const server = http.createServer(async (req, res) => {
       const mode = String(b.mode || ''); const info = String(b.info || '').trim().slice(0, 60);
       if (!MODES[mode]) return json(res, 400, { error: 'اختر طريقة الاستلام' });
       if (mode !== 'pickup' && !info) return json(res, 400, { error: 'اكتب تفاصيل الاستلام' });
+      const pay = String(b.pay || ''); if (!PAYS[pay]) return json(res, 400, { error: 'اختر طريقة الدفع' });
       const phone = b.phone ? normPhone(b.phone) : '';
       if (b.phone && !phone) return json(res, 400, { error: 'رقم الجوال غير صحيح' });
       const lines = Array.isArray(b.items) ? b.items.slice(0, 30) : [];
@@ -724,8 +744,8 @@ const server = http.createServer(async (req, res) => {
       if (db.prepare("SELECT COUNT(*) c FROM orders WHERE shop_id=? AND status='new'").get(s.id).c >= 40) return json(res, 429, { error: 'المحل مشغول حالياً، حاول بعد قليل' });
       const d = today(); const token = rand(8);
       const num = db.prepare('SELECT COALESCE(MAX(number),0)+1 AS n FROM orders WHERE shop_id=? AND day=?').get(s.id, d).n;
-      const ins = db.prepare("INSERT INTO orders(shop_id,number,item,token,status,day,created_at,mode,mode_info,total,phone) VALUES(?,?,?,?, 'new',?,?,?,?,?,?)")
-        .run(s.id, num, parts.join('، ').slice(0, 300), token, d, Date.now(), mode, info, total, phone || '');
+      const ins = db.prepare("INSERT INTO orders(shop_id,number,item,token,status,day,created_at,mode,mode_info,total,phone,pay) VALUES(?,?,?,?, 'new',?,?,?,?,?,?,?)")
+        .run(s.id, num, parts.join('، ').slice(0, 300), token, d, Date.now(), mode, info, total, phone || '', pay);
       for (const [name, qty] of picked) db.prepare('INSERT INTO order_items(order_id,name,qty) VALUES(?,?,?)').run(ins.lastInsertRowid, name, qty);
       publish('admin:' + s.id);
       return json(res, 201, { number: num, token });
@@ -772,7 +792,8 @@ const server = http.createServer(async (req, res) => {
       const o = db.prepare('SELECT * FROM orders WHERE token=?').get(m[1]);
       if (!o) return json(res, 404, { error: 'not found' });
       const s = db.prepare('SELECT * FROM shops WHERE id=?').get(o.shop_id);
-      return json(res, 200, { shop: s.name, brand: brandOf(s), order: pub(o), loyalty: { needed: s.stamps_needed, reward: s.reward, card: cardFor(o.shop_id, o.phone) } });
+      const mc = db.prepare('SELECT COUNT(*) AS c FROM menu_items WHERE shop_id=? AND available=1').get(o.shop_id).c;
+      return json(res, 200, { shop: s.name, brand: brandOf(s), menu: { url: '/m/' + s.slug, count: mc }, order: pub(o), loyalty: { needed: s.stamps_needed, reward: s.reward, card: cardFor(o.shop_id, o.phone) } });
     }
     if ((m = p.match(/^\/api\/o\/([a-f0-9]+)\/coming$/)) && req.method === 'POST') {
       if (limited('coming', ip, 30, 60000)) return tooMany(res);
