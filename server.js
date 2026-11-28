@@ -500,6 +500,7 @@ const orderPage = (token) => HEAD('طلبك', '<link rel="manifest" href="/manif
 <div id="hd" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0 18px;text-align:center"></div>
 <div id="car" style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;-webkit-overflow-scrolling:touch"></div>
 <div id="dots" style="display:flex;justify-content:center;gap:6px;margin:12px 0 16px"></div>
+<div id="rate" style="margin-bottom:14px"></div>
 <div id="links" style="display:flex;flex-direction:column;gap:10px"></div>
 <div id="soc" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:16px 0"></div>
 <div id="pushbox" style="margin-top:8px"></div>
@@ -552,7 +553,9 @@ async function load(){
     cd.append(b,msg);s2.append(cd)}
   const slides=[s1];if(lo)slides.push(s2);
   // الشريحة 3: التقييم
-  if(st==='done'&&r.rating){const s3=mk('div','');s3.className='sl';const cd=mk('div','');cd.className='card';s3.append(cd);
+  const rb=document.getElementById('rate');rb.replaceChildren();
+  if(r.rating){const cd=mk('div','');cd.className='card';rb.append(cd);
+    if(st!=='done'){cd.append(mk('h3','margin-bottom:6px','قيّم تجربتك'),mk('p','margin:0;color:var(--muted);font-size:14px','يفتح التقييم بعد استلام طلبك.'))}else{
     const add=(t,tag,css)=>{const e=mk(tag,css,t);cd.append(e);return e};
     if(r.rating.value>0){add('شكراً لتقييمك','h3','margin-bottom:6px');add('★'.repeat(r.rating.value)+'☆'.repeat(5-r.rating.value),'div','font-size:26px;color:#E0A100');
       if(r.rating.google){const a=mk('a','margin-top:12px','شاركنا رأيك على Google');a.href=r.rating.google;a.target='_blank';a.rel='noopener';a.className='btn alt lnk';cd.append(a)}}
@@ -563,8 +566,7 @@ async function load(){
         ta.style.cssText='width:100%;margin-top:10px;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit';cd.append(ta);
         const msg=mk('p','margin:6px 0 0;color:#9b2c2c');const sb=mk('button','width:100%;margin-top:10px','أرسل التقييم');sb.className='btn';
         sb.onclick=async()=>{const x=await fetch('/api/o/'+token+'/rate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({rating:rsel,feedback:rfb})}).then(r=>r.json());if(x.error)msg.textContent=x.error;else{rsel=0;rfb='';load()}};
-        cd.append(sb,msg)}}
-    slides.push(s3)}
+        cd.append(sb,msg)}}}}
   car.replaceChildren(...slides);car.style.scrollBehavior='auto';car.scrollLeft=sx;
   const dots=document.getElementById('dots');dots.replaceChildren();if(slides.length>1)for(let k=0;k<slides.length;k++)dots.append(mk('span','height:8px;border-radius:999px;background:var(--teal);transition:width .2s'));setDots();
   // الأزرار والروابط
@@ -658,6 +660,7 @@ const menuPage = (slug) => HEAD('المنيو') + `
 <div style="font-size:14px;color:var(--muted)">طريقة الدفع (تدفع لما تجي المحل)</div>
 <div style="display:flex;gap:8px;flex-wrap:wrap" id="pays"></div>
 <input id="info" placeholder="" style="display:none">
+<div id="carf" style="display:none;flex-direction:column;gap:8px"><input id="cn" maxlength="30" placeholder="اسم السيارة (مثل: كامري)"><input id="cc" maxlength="20" placeholder="لون السيارة (مثل: أبيض)"><input id="cp" maxlength="12" placeholder="رقم اللوحة (مثل: أ ب ج 1234)"></div>
 <input id="ph" inputmode="tel" placeholder="جوالك لبطاقة الولاء (اختياري)">
 <button class="btn" id="send"></button><p id="err" style="margin:0;color:#9b2c2c"></p></div></div>
 <script>
@@ -672,7 +675,7 @@ const pd=document.getElementById('pays');for(const k in PAYS){const b=E('button'
 document.getElementById('send').onclick=send}
 function pays(){for(const b of document.querySelectorAll('#pays button')){b.style.background=b.dataset.k===pay?'#FFC93C':'#fff'}}
 function modes(){const i=document.getElementById('info');for(const b of document.querySelectorAll('#modes button')){b.style.background=b.dataset.k===mode?'#FFC93C':'#fff'}
-i.style.display=mode==='pickup'?'none':'block';i.placeholder=MODES[mode][1]}
+i.style.display=(mode==='pickup'||mode==='car')?'none':'block';i.placeholder=MODES[mode][1];document.getElementById('carf').style.display=mode==='car'?'flex':'none'}
 function total(){return items.reduce((s,m)=>s+(cart[m.id]||0)*m.price,0)}
 function draw(){const L=document.getElementById('list');L.replaceChildren();let cat=null;
 if(!items.length)L.append(E('p','color:var(--muted)','المنيو فاضي حالياً.'));
@@ -687,9 +690,11 @@ const n=Object.values(cart).reduce((a,b)=>a+b,0);document.getElementById('bar').
 document.getElementById('send').textContent='أرسل الطلب · '+total()+' ر.س'}
 async function send(){const err=document.getElementById('err');err.textContent='';
 const lines=Object.entries(cart).filter(e=>e[1]>0).map(e=>({id:+e[0],qty:e[1]}));
-const info=document.getElementById('info').value.trim();if(mode!=='pickup'&&!info){err.textContent='اكتب '+MODES[mode][1];return}
+const car={name:document.getElementById('cn').value.trim(),color:document.getElementById('cc').value.trim(),plate:document.getElementById('cp').value.trim()};
+if(mode==='car'&&!(car.name&&car.color&&car.plate)){err.textContent='اكتب اسم السيارة ولونها ورقم اللوحة';return}
+const info=document.getElementById('info').value.trim();if(mode==='table'&&!info){err.textContent='اكتب '+MODES[mode][1];return}
 if(!pay){err.textContent='اختر طريقة الدفع';return}
-const r=await fetch('/api/m/'+slug+'/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:lines,mode,info,pay,phone:document.getElementById('ph').value})}).then(r=>r.json());
+const r=await fetch('/api/m/'+slug+'/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:lines,mode,info,car,pay,phone:document.getElementById('ph').value})}).then(r=>r.json());
 if(r.token)location.href='/o/'+r.token;else err.textContent=r.error||'تعذر إرسال الطلب'}
 init();
 </script></body></html>`;
@@ -917,9 +922,15 @@ const server = http.createServer(async (req, res) => {
       const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' });
       if (limited('order', ip, 8, 600000)) return tooMany(res);
       const b = await readBody(req);
-      const mode = String(b.mode || ''); const info = String(b.info || '').trim().slice(0, 60);
+      const mode = String(b.mode || ''); let info = String(b.info || '').trim().slice(0, 60);
+      if (mode === 'car') {
+        const c = b.car && typeof b.car === 'object' ? b.car : {}; const cl = (v, n) => String(v || '').replace(/[<>\n\r]/g, ' ').trim().slice(0, n);
+        const cn = cl(c.name, 30), cc = cl(c.color, 20), cp = cl(c.plate, 12);
+        if (!cn || !cc || !cp) return json(res, 400, { error: 'اكتب اسم السيارة ولونها ورقم اللوحة' });
+        info = cn + ' · ' + cc + ' · ' + cp;
+      }
       if (!MODES[mode]) return json(res, 400, { error: 'اختر طريقة الاستلام' });
-      if (mode !== 'pickup' && !info) return json(res, 400, { error: 'اكتب تفاصيل الاستلام' });
+      if (mode === 'table' && !info) return json(res, 400, { error: 'اكتب تفاصيل الاستلام' });
       const pay = String(b.pay || ''); if (!PAYS[pay]) return json(res, 400, { error: 'اختر طريقة الدفع' });
       const phone = b.phone ? normPhone(b.phone) : '';
       if (b.phone && !phone) return json(res, 400, { error: 'رقم الجوال غير صحيح' });
