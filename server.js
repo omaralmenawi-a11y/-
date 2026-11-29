@@ -801,6 +801,7 @@ body{background:#F7FBF9}
 .line{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0}
 </style>
 <div class="hero" id="hero"><div style="min-width:0"><h1 id="t" style="font-size:26px"></h1><p id="sub" style="margin:4px 0 0;opacity:.9;font-size:15px">اختر أصنافك وأرسل طلبك، وبننادي عليك لما يجهز.</p></div></div>
+<div id="inst" style="display:none;margin:14px 16px 0;max-width:728px;align-items:center;gap:10px;background:#FFF3CF;color:#5E4200;border-radius:16px;padding:12px 14px;font-size:15px;line-height:1.6;box-sizing:border-box"><span id="insttx" style="flex:1"></span><button id="instgo" class="opt" style="display:none;min-height:40px">تثبيت</button><button id="instx" class="opt" aria-label="إخفاء" style="width:40px;min-height:40px;padding:0">×</button></div>
 <div class="cats" id="cats" style="display:none"></div>
 <div style="max-width:760px;margin:0 auto;padding:14px 16px 140px" id="list"></div>
 <div id="cartbar"><button id="cartbtn"></button></div>
@@ -834,7 +835,15 @@ async function init(){
   $('close').onclick=closeSheet;$('ov').onclick=e=>{if(e.target===$('ov'))closeSheet()};
   const md=$('modes');for(const k in MODES){const b=E('button','',MODES[k][0]);b.className='opt';b.onclick=()=>{mode=k;modes()};b.dataset.k=k;md.append(b)}modes();
   const pd=$('pays');for(const k in PAYS){const b=E('button','',PAYS[k]);b.className='opt';b.onclick=()=>{pay=k;pays()};b.dataset.k=k;pd.append(b)}pays();
-  $('send').onclick=send;draw()}
+  $('send').onclick=send;draw();installBanner()}
+let deferredInstall=null;
+function installBanner(){
+  const standalone=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if(standalone)return;
+  try{if(localStorage.getItem('jeetInst'))return}catch(e){}
+  const box=$('inst'),tx=$('insttx'),go=$('instgo');
+  $('instx').onclick=()=>{box.style.display='none';try{localStorage.setItem('jeetInst','1')}catch(e){}};
+  if(/iPhone|iPad/.test(navigator.userAgent)){tx.textContent='ثبّت المنيو على شاشتك لتصلك إشعارات طلبك: اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».';box.style.display='flex';return}
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;tx.textContent='ثبّت المنيو على شاشتك لتصلك إشعارات طلبك.';go.style.display='block';go.onclick=async()=>{deferredInstall.prompt();try{await deferredInstall.userChoice}catch(x){}box.style.display='none'};box.style.display='flex'})}
 function pays(){for(const b of document.querySelectorAll('#pays button')){const on=b.dataset.k===pay;b.style.background=on?'#FFC93C':'#fff'}}
 function modes(){const i=$('info');for(const b of document.querySelectorAll('#modes button')){b.style.background=b.dataset.k===mode?'#FFC93C':'#fff'}
   i.style.display=(mode==='pickup'||mode==='car')?'none':'block';i.placeholder=MODES[mode][1];$('carf').style.display=mode==='car'?'flex':'none'}
