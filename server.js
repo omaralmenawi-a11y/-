@@ -342,7 +342,7 @@ const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Obje
 let key=localStorage.getItem('jeetKey'),shop=null,orders=[],menu=[],es=null;
 const api=(p,m='GET',b)=>fetch(p,{method:m,headers:{'content-type':'application/json','x-key':key||''},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
 async function boot(){
-  if(!key)return signup();
+  if(!key)return /[?&]login/.test(location.search)?login():signup();
   const r=await api('/api/me'); if(r.error){localStorage.removeItem('jeetKey');key=null;return signup()}
   shop=r.shop;billing=r.billing;payinfo=r.pay; await load(); render(); if(es)es.close(); const tk=await api('/api/events/ticket','POST'); es=new EventSource('/api/events/admin?t='+tk.t); es.onerror=()=>{if(es.readyState===2)setTimeout(boot,5000)}; es.onmessage=async()=>{await load();const f=document.activeElement;if(f&&f.tagName==='INPUT'&&f.value)return;render()};
 }
@@ -753,6 +753,7 @@ const menuPage = (slug) => HEAD('المنيو') + `
 <div style="display:flex;gap:8px;flex-wrap:wrap" id="modes"></div>
 <div style="font-size:14px;color:var(--muted)">طريقة الدفع (تدفع لما تجي المحل)</div>
 <div style="display:flex;gap:8px;flex-wrap:wrap" id="pays"></div>
+<p style="margin:0;font-size:14px;background:#FFF3CF;color:#5E4200;border-radius:10px;padding:8px 12px">الدفع عند استلام طلبك من المحل، وما يُسحب منك أي مبلغ الحين.</p>
 <input id="info" placeholder="" style="display:none">
 <div id="carf" style="display:none;flex-direction:column;gap:8px"><input id="cn" maxlength="30" placeholder="اسم السيارة (مثل: كامري)"><input id="cc" maxlength="20" placeholder="لون السيارة (مثل: أبيض)"><input id="cp" maxlength="12" placeholder="رقم اللوحة (مثل: أ ب ج 1234)"></div>
 <textarea id="nt" maxlength="150" rows="2" placeholder="ملاحظات على الطلب (مثل: بدون سكر) - اختياري" style="width:100%;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit"></textarea>
