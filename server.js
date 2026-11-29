@@ -771,51 +771,114 @@ try { LANDING = require('node:fs').readFileSync(require('node:path').join(__dirn
 const homePage = () => HEAD('جيت') + `<div class="wrap" style="padding-top:60px"><div class="card" style="display:flex;flex-direction:column;gap:14px"><h1>جيت</h1><p style="margin:0;color:var(--muted)">نظام نداء العملاء من جوالهم.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/admin">لوحة الكاشير</a></div></div></body></html>`;
 
 const menuPage = (slug) => HEAD('المنيو') + `
-<div class="wrap" style="padding-bottom:200px"><div id="hd" style="display:flex;align-items:center;gap:12px;margin:8px 0 4px"><h1 id="t" style="margin:0"></h1></div><p style="margin:0 0 16px;color:var(--muted)">اختر أصنافك وأرسل طلبك، وبننادي عليك لما يجهز.</p><div id="list"></div></div>
-<div id="bar" style="position:fixed;inset:auto 0 0 0;background:#fff;border-top:1px solid var(--line);padding:14px 16px;display:none">
-<div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;gap:8px;flex-wrap:wrap" id="modes"></div>
-<div style="font-size:14px;color:var(--muted)">طريقة الدفع (تدفع لما تجي المحل)</div>
-<div style="display:flex;gap:8px;flex-wrap:wrap" id="pays"></div>
-<p style="margin:0;font-size:14px;background:#FFF3CF;color:#5E4200;border-radius:10px;padding:8px 12px">الدفع عند استلام طلبك من المحل، وما يُسحب منك أي مبلغ الحين.</p>
+<style>
+body{background:#F7FBF9}
+.hero{border-radius:0 0 30px 30px;padding:26px 18px 28px;display:flex;align-items:center;gap:14px;box-shadow:0 10px 30px rgba(11,42,46,.14)}
+.cats{position:sticky;top:0;z-index:5;background:rgba(247,251,249,.96);backdrop-filter:blur(6px);display:flex;gap:8px;overflow-x:auto;padding:12px 16px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid #9CC9BE;background:#fff;color:var(--ink);border-radius:999px;min-height:40px;padding:0 18px;font-weight:600;font-size:15px}
+.sec{scroll-margin-top:64px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pc{background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 18px rgba(11,42,46,.06)}
+.pimg{aspect-ratio:1/1;width:100%;object-fit:cover;display:block;background:#E3F4EE}
+.ph{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#E3F4EE,#CFE8DF)}
+.pb{padding:12px 12px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.pn{font-weight:600;font-size:16px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}.pr strong:first-child{white-space:nowrap}
+.round{width:40px;height:40px;border:0;border-radius:50%;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;font-weight:600}
+.step{display:flex;align-items:center;gap:6px;background:#EDF3F1;border-radius:999px;padding:3px}
+.step .round{width:34px;height:34px;font-size:20px}
+.dim{background:#fff;color:var(--ink);border:1px solid #9CC9BE}
+#cartbar{position:fixed;inset:auto 0 0 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(247,251,249,0),#F7FBF9 40%);display:none;z-index:6}
+#cartbtn{width:100%;max-width:760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;border:0;border-radius:18px;min-height:58px;padding:0 20px;font-size:18px;font-weight:600;box-shadow:0 10px 26px rgba(11,42,46,.25)}
+#ov{position:fixed;inset:0;background:rgba(11,42,46,.5);display:none;z-index:10;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:26px 26px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.sheet h2{font-size:22px}.lbl{font-size:14px;font-weight:600;color:var(--muted)}
+.opt{border:1px solid #9CC9BE;background:#fff;color:var(--ink);border-radius:14px;min-height:46px;padding:0 16px;font-weight:600}
+.sheet textarea{width:100%;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit}
+.line{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0}
+</style>
+<div class="hero" id="hero"><div style="min-width:0"><h1 id="t" style="font-size:26px"></h1><p id="sub" style="margin:4px 0 0;opacity:.9;font-size:15px">اختر أصنافك وأرسل طلبك، وبننادي عليك لما يجهز.</p></div></div>
+<div class="cats" id="cats" style="display:none"></div>
+<div style="max-width:760px;margin:0 auto;padding:14px 16px 140px" id="list"></div>
+<div id="cartbar"><button id="cartbtn"></button></div>
+<div id="ov"><div class="sheet" role="dialog" aria-label="طلبك">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2>طلبك</h2><button class="opt" id="close" aria-label="إغلاق" style="width:46px;padding:0">×</button></div>
+<div id="lines"></div>
+<div class="lbl">طريقة الاستلام</div><div style="display:flex;gap:8px;flex-wrap:wrap" id="modes"></div>
 <input id="info" placeholder="" style="display:none">
 <div id="carf" style="display:none;flex-direction:column;gap:8px"><input id="cn" maxlength="30" placeholder="اسم السيارة (مثل: كامري)"><input id="cc" maxlength="20" placeholder="لون السيارة (مثل: أبيض)"><input id="cp" maxlength="12" placeholder="رقم اللوحة (مثل: أ ب ج 1234)"></div>
-<textarea id="nt" maxlength="150" rows="2" placeholder="ملاحظات على الطلب (مثل: بدون سكر) - اختياري" style="width:100%;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit"></textarea>
+<div class="lbl">طريقة الدفع</div><div style="display:flex;gap:8px;flex-wrap:wrap" id="pays"></div>
+<p style="margin:0;font-size:14px;background:#FFF3CF;color:#5E4200;border-radius:10px;padding:8px 12px">الدفع عند استلام طلبك من المحل، وما يُسحب منك أي مبلغ الحين.</p>
+<textarea id="nt" maxlength="150" rows="2" placeholder="ملاحظات على الطلب (مثل: بدون سكر) - اختياري"></textarea>
 <input id="ph" inputmode="tel" placeholder="جوالك لبطاقة الولاء (اختياري)">
-<button class="btn" id="send"></button><p id="err" style="margin:0;color:#9b2c2c"></p><p style="margin:0;font-size:12px;color:var(--muted)">بإرسال الطلب (ورقم جوالك إن كتبته) توافق على <a href="/privacy">سياسة الخصوصية</a>.</p></div></div>
+<button class="btn" id="send" style="min-height:54px;font-size:18px"></button><p id="err" style="margin:0;color:#9b2c2c"></p>
+<p style="margin:0;font-size:12px;color:var(--muted)">بإرسال الطلب (ورقم جوالك إن كتبته) توافق على <a href="/privacy">سياسة الخصوصية</a>.</p></div></div>
 <script>
-const slug=${js(slug)};const cart={};let items=[],mode='pickup',pay='';
+${CARD_JS}
+const slug=${js(slug)};const cart={};let items=[],mode='pickup',pay='',BC='#0E6B6B',FG='#FFFFFF';
 const PAYS={cash:'كاش',card:'بطاقة / مدى',applepay:'Apple Pay'};
 const MODES={pickup:['استلام من المحل',''],car:['من السيارة','وصف السيارة ولونها'],table:['على الطاولة','رقم الطاولة']};
+const CUP=${js('<svg width="54" height="54" viewBox="0 0 48 56" aria-hidden="true"><rect x="7" y="3" width="34" height="8" rx="3" fill="#0E6B6B" opacity=".35"/><path d="M10 11h28l-4 41a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="#0E6B6B" opacity=".22"/></svg>')};
 const E=(t,s,x)=>{const e=document.createElement(t);if(s)e.style.cssText=s;if(x!=null)e.textContent=x;return e};
-async function init(){const r=await fetch('/api/m/'+slug).then(r=>r.json());if(r.error){document.body.textContent='المنيو غير موجود';return}
-document.getElementById('t').textContent=r.shop;if(r.brand.color)document.documentElement.style.setProperty('--teal',r.brand.color);if(r.brand.logo){const i=document.createElement('img');i.src=r.brand.logo;i.alt='';i.style.cssText='width:52px;height:52px;object-fit:contain;border-radius:14px';document.getElementById('hd').prepend(i)}items=r.items;draw();
-const md=document.getElementById('modes');for(const k in MODES){const b=E('button','',MODES[k][0]);b.className='btn alt';b.onclick=()=>{mode=k;modes()};b.dataset.k=k;md.append(b)}modes();
-const pd=document.getElementById('pays');for(const k in PAYS){const b=E('button','',PAYS[k]);b.className='btn alt';b.onclick=()=>{pay=k;pays()};b.dataset.k=k;pd.append(b)}pays();
-document.getElementById('send').onclick=send}
-function pays(){for(const b of document.querySelectorAll('#pays button')){b.style.background=b.dataset.k===pay?'#FFC93C':'#fff'}}
-function modes(){const i=document.getElementById('info');for(const b of document.querySelectorAll('#modes button')){b.style.background=b.dataset.k===mode?'#FFC93C':'#fff'}
-i.style.display=(mode==='pickup'||mode==='car')?'none':'block';i.placeholder=MODES[mode][1];document.getElementById('carf').style.display=mode==='car'?'flex':'none'}
-function total(){return items.reduce((s,m)=>s+(cart[m.id]||0)*m.price,0)}
-function draw(){const L=document.getElementById('list');L.replaceChildren();let cat=null;
-if(!items.length)L.append(E('p','color:var(--muted)','المنيو فاضي حالياً.'));
-for(const m of items){if(m.category!==cat){cat=m.category;if(cat)L.append(E('h3','margin:20px 0 8px',cat))}
-const row=E('div','display:flex;align-items:center;gap:12px;margin-bottom:8px');row.className='card';
-const nm=E('div','flex:1 1 auto');nm.append(E('strong','',m.name),E('div','color:var(--muted);font-size:15px',m.price+' ر.س'));
-if(m.image){const im=E('img','width:68px;height:68px;object-fit:cover;border-radius:14px;flex:none');im.src=m.image;im.alt='';im.loading='lazy';row.append(im)}
-const minus=E('button','width:44px',' − ');minus.className='btn alt';minus.setAttribute('aria-label','إنقاص '+m.name);minus.onclick=()=>{cart[m.id]=Math.max(0,(cart[m.id]||0)-1);draw()};
-const plus=E('button','width:44px',' + ');plus.className='btn';plus.setAttribute('aria-label','زيادة '+m.name);plus.onclick=()=>{cart[m.id]=Math.min(20,(cart[m.id]||0)+1);draw()};
-row.append(nm,minus,E('strong','min-width:24px;text-align:center',String(cart[m.id]||0)),plus);L.append(row)}
-const n=Object.values(cart).reduce((a,b)=>a+b,0);document.getElementById('bar').style.display=n?'block':'none';
-document.getElementById('send').textContent='أرسل الطلب · '+total()+' ر.س'}
-async function send(){const err=document.getElementById('err');err.textContent='';
-const lines=Object.entries(cart).filter(e=>e[1]>0).map(e=>({id:+e[0],qty:e[1]}));
-const car={name:document.getElementById('cn').value.trim(),color:document.getElementById('cc').value.trim(),plate:document.getElementById('cp').value.trim()};
-if(mode==='car'&&!(car.name&&car.color&&car.plate)){err.textContent='اكتب اسم السيارة ولونها ورقم اللوحة';return}
-const info=document.getElementById('info').value.trim();if(mode==='table'&&!info){err.textContent='اكتب '+MODES[mode][1];return}
-if(!pay){err.textContent='اختر طريقة الدفع';return}
-const r=await fetch('/api/m/'+slug+'/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:lines,mode,info,car,pay,note:document.getElementById('nt').value,phone:document.getElementById('ph').value})}).then(r=>r.json());
-if(r.token)location.href='/o/'+r.token;else err.textContent=r.error||'تعذر إرسال الطلب'}
+const $=id=>document.getElementById(id);
+async function init(){
+  const r=await fetch('/api/m/'+slug).then(r=>r.json());if(r.error){document.body.textContent='المنيو غير موجود';return}
+  BC=r.brand.color||'#0E6B6B';FG=ink(BC);document.documentElement.style.setProperty('--teal',BC);
+  const hero=$('hero');hero.style.background=BC;hero.style.color=FG;$('t').textContent=r.shop;
+  if(r.brand.logo){const i=E('img','width:68px;height:68px;object-fit:contain;border-radius:20px;background:#fff;padding:4px;flex:none');i.src=r.brand.logo;i.alt='';hero.prepend(i)}
+  items=r.items||[];
+  const cb=$('cartbtn');cb.style.background=BC;cb.style.color=FG;cb.onclick=openSheet;
+  $('close').onclick=closeSheet;$('ov').onclick=e=>{if(e.target===$('ov'))closeSheet()};
+  const md=$('modes');for(const k in MODES){const b=E('button','',MODES[k][0]);b.className='opt';b.onclick=()=>{mode=k;modes()};b.dataset.k=k;md.append(b)}modes();
+  const pd=$('pays');for(const k in PAYS){const b=E('button','',PAYS[k]);b.className='opt';b.onclick=()=>{pay=k;pays()};b.dataset.k=k;pd.append(b)}pays();
+  $('send').onclick=send;draw()}
+function pays(){for(const b of document.querySelectorAll('#pays button')){const on=b.dataset.k===pay;b.style.background=on?'#FFC93C':'#fff'}}
+function modes(){const i=$('info');for(const b of document.querySelectorAll('#modes button')){b.style.background=b.dataset.k===mode?'#FFC93C':'#fff'}
+  i.style.display=(mode==='pickup'||mode==='car')?'none':'block';i.placeholder=MODES[mode][1];$('carf').style.display=mode==='car'?'flex':'none'}
+const total=()=>items.reduce((s,m)=>s+(cart[m.id]||0)*m.price,0);
+const count=()=>Object.values(cart).reduce((a,b)=>a+b,0);
+function setQty(id,q){cart[id]=Math.max(0,Math.min(20,q));draw();if($('ov').style.display==='flex')drawLines()}
+function stepper(m,sz){const q=cart[m.id]||0;
+  if(!q){const b=E('button','background:'+BC+';color:'+FG,'+');b.className='round';b.setAttribute('aria-label','إضافة '+m.name);b.onclick=()=>setQty(m.id,1);return b}
+  const w=E('div','');w.className='step';
+  const mi=E('button','','−');mi.className='round dim';mi.setAttribute('aria-label','إنقاص '+m.name);mi.onclick=()=>setQty(m.id,q-1);
+  const pl=E('button','background:'+BC+';color:'+FG,'+');pl.className='round';pl.setAttribute('aria-label','زيادة '+m.name);pl.onclick=()=>setQty(m.id,q+1);
+  w.append(pl,E('strong','min-width:20px;text-align:center',String(q)),mi);return w}
+function draw(){
+  const L=$('list');L.replaceChildren();const C=$('cats');C.replaceChildren();
+  if(!items.length){L.append(E('p','color:var(--muted);text-align:center;padding:40px 0','المنيو فاضي حالياً.'))}
+  const groups=[];for(const m of items){const c=m.category||'الأصناف';let g=groups.find(x=>x.c===c);if(!g){g={c,list:[]};groups.push(g)}g.list.push(m)}
+  groups.forEach((g,gi)=>{
+    const sec=E('section','margin-bottom:22px');sec.className='sec';sec.id='cat-'+gi;
+    sec.append(E('h2','font-size:21px;margin:6px 2px 12px',g.c));
+    const grid=E('div','');grid.className='grid';
+    for(const m of g.list){const card=E('div','');card.className='pc';
+      if(m.image){const im=E('img','');im.className='pimg';im.src=m.image;im.alt='';im.loading='lazy';card.append(im)}
+      else{const ph=E('div','');ph.className='ph';ph.innerHTML=CUP;card.append(ph)}
+      const pb=E('div','');pb.className='pb';pb.append(E('div','','')),pb.firstChild.className='pn',pb.firstChild.textContent=m.name;
+      const pr=E('div','');pr.className='pr';pr.append(E('strong','font-size:17px',m.price+' ر.س'),stepper(m));pb.append(pr);card.append(pb);grid.append(card)}
+    sec.append(grid);L.append(sec);
+    if(groups.length>1){const ch=E('button','',g.c);ch.className='chip';ch.onclick=()=>sec.scrollIntoView({behavior:'smooth',block:'start'});C.append(ch)}});
+  C.style.display=groups.length>1?'flex':'none';
+  const n=count();$('cartbar').style.display=n?'block':'none';
+  const cb=$('cartbtn');cb.replaceChildren(E('span','','عرض الطلب ('+n+')'),E('span','',total()+' ر.س'));
+  $('send').textContent='أرسل الطلب · '+total()+' ر.س'}
+function drawLines(){const L=$('lines');L.replaceChildren();
+  for(const m of items){const q=cart[m.id]||0;if(!q)continue;const r=E('div','');r.className='line';
+    r.append(E('div','flex:1;min-width:0',m.name),E('strong','',(q*m.price)+' ر.س'),stepper(m));L.append(r)}
+  if(!count())closeSheet()}
+function openSheet(){drawLines();$('ov').style.display='flex';document.body.style.overflow='hidden'}
+function closeSheet(){$('ov').style.display='none';document.body.style.overflow=''}
+async function send(){const err=$('err');err.textContent='';
+  const lines=Object.entries(cart).filter(e=>e[1]>0).map(e=>({id:+e[0],qty:e[1]}));
+  const car={name:$('cn').value.trim(),color:$('cc').value.trim(),plate:$('cp').value.trim()};
+  if(mode==='car'&&!(car.name&&car.color&&car.plate)){err.textContent='اكتب اسم السيارة ولونها ورقم اللوحة';return}
+  const info=$('info').value.trim();if(mode==='table'&&!info){err.textContent='اكتب '+MODES[mode][1];return}
+  if(!pay){err.textContent='اختر طريقة الدفع';return}
+  const r=await fetch('/api/m/'+slug+'/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:lines,mode,info,car,pay,note:$('nt').value,phone:$('ph').value})}).then(r=>r.json());
+  if(r.token)location.href='/o/'+r.token;else err.textContent=r.error||'تعذر إرسال الطلب'}
 init();
 </script></body></html>`;
 
