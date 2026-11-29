@@ -313,10 +313,14 @@ function brandCard(o){
   const h=mkEl('div','display:flex;align-items:center;gap:12px');
   if(o.logo){const i=mkEl('img','width:52px;height:52px;border-radius:14px;object-fit:contain;background:#fff;padding:3px');i.src=o.logo;i.alt='';h.append(i)}
   const t=mkEl('div','flex:1;min-width:0');t.append(mkEl('strong','display:block;font-size:19px',o.name),mkEl('span','font-size:13px;opacity:.85','اجمع '+o.needed+' أختام واحصل على: '+o.reward));h.append(t);d.append(h);
-  const g=mkEl('div','display:flex;flex-wrap:wrap;gap:10px;justify-content:center');
-  for(let k=0;k<o.needed;k++){const on=k<o.stamps,c=mkEl('div','width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;'+(on?(o.logo?'background:#fff':'background:'+T+';color:'+C):'border:2px dashed '+T+';opacity:.55'));
-    if(on){if(o.logo){const i=mkEl('img','width:32px;height:32px;object-fit:contain;border-radius:50%');i.src=o.logo;i.alt='';c.append(i)}else c.textContent='✓'}
-    g.append(c)}
+  const g=mkEl('div','display:flex;flex-direction:column;align-items:center;gap:10px');
+  const rows=Math.ceil(o.needed/(o.needed<=5?5:o.needed<=12?6:7)),per=Math.ceil(o.needed/rows);let k=0;
+  for(let r=0;r<rows;r++){const rw=mkEl('div','display:flex;gap:10px;justify-content:center');
+    for(let n=0;n<per&&k<o.needed;n++,k++){const on=k<o.stamps,c=mkEl('div','position:relative;width:52px;height:60px;flex:0 0 auto'+(on?'':';opacity:.6'));
+      c.innerHTML=on?'<svg viewBox="0 0 48 56" width="52" height="60" aria-hidden="true"><rect x="7" y="3" width="34" height="8" rx="3" fill="'+T+'" opacity=".85"/><path d="M10 11h28l-4 41a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="#fff"/></svg>':'<svg viewBox="0 0 48 56" width="52" height="60" aria-hidden="true"><rect x="7" y="3" width="34" height="8" rx="3" fill="none" stroke="'+T+'" stroke-width="2" stroke-dasharray="4 3"/><path d="M10 11h28l-4 41a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="none" stroke="'+T+'" stroke-width="2" stroke-dasharray="4 3"/></svg>';
+      if(on){if(o.logo){const i=mkEl('img','position:absolute;left:14px;top:22px;width:24px;height:24px;object-fit:contain');i.src=o.logo;i.alt='';c.append(i)}else c.append(mkEl('div','position:absolute;left:0;right:0;top:24px;text-align:center;font-size:20px;font-weight:700;color:'+C,'✓'))}
+      rw.append(c)}
+    g.append(rw)}
   d.append(g);
   const row=mkEl('div','display:flex;justify-content:space-between;gap:10px');
   const cell=(l,v)=>{const x=mkEl('div','flex:1;min-width:0');x.append(mkEl('div','font-size:12px;opacity:.8',l),mkEl('div','font-size:17px;font-weight:600;word-break:break-word',v));return x};
