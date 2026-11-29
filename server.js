@@ -314,11 +314,11 @@ function brandCard(o){
   if(o.logo){const i=mkEl('img','width:52px;height:52px;border-radius:14px;object-fit:contain;background:#fff;padding:3px');i.src=o.logo;i.alt='';h.append(i)}
   const t=mkEl('div','flex:1;min-width:0');t.append(mkEl('strong','display:block;font-size:19px',o.name),mkEl('span','font-size:13px;opacity:.85','اجمع '+o.needed+' أختام واحصل على: '+o.reward));h.append(t);d.append(h);
   const g=mkEl('div','display:flex;flex-direction:column;align-items:center;gap:10px');
-  const rows=Math.ceil(o.needed/(o.needed<=5?5:o.needed<=12?6:7)),per=Math.ceil(o.needed/rows);let k=0;
-  for(let r=0;r<rows;r++){const rw=mkEl('div','display:flex;gap:10px;justify-content:center');
-    for(let n=0;n<per&&k<o.needed;n++,k++){const on=k<o.stamps,c=mkEl('div','position:relative;width:52px;height:60px;flex:0 0 auto'+(on?'':';opacity:.6'));
-      c.innerHTML=on?'<svg viewBox="0 0 48 56" width="52" height="60" aria-hidden="true"><rect x="7" y="3" width="34" height="8" rx="3" fill="'+T+'" opacity=".85"/><path d="M10 11h28l-4 41a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="#fff"/></svg>':'<svg viewBox="0 0 48 56" width="52" height="60" aria-hidden="true"><rect x="7" y="3" width="34" height="8" rx="3" fill="none" stroke="'+T+'" stroke-width="2" stroke-dasharray="4 3"/><path d="M10 11h28l-4 41a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="none" stroke="'+T+'" stroke-width="2" stroke-dasharray="4 3"/></svg>';
-      if(on){if(o.logo){const i=mkEl('img','position:absolute;left:14px;top:22px;width:24px;height:24px;object-fit:contain');i.src=o.logo;i.alt='';c.append(i)}else c.append(mkEl('div','position:absolute;left:0;right:0;top:24px;text-align:center;font-size:20px;font-weight:700;color:'+C,'✓'))}
+  const rows=Math.ceil(o.needed/6),per=Math.ceil(o.needed/rows);let k=0;
+  for(let r=0;r<rows;r++){const rw=mkEl('div','display:flex;gap:8px;justify-content:center');
+    for(let n=0;n<per&&k<o.needed;n++,k++){const on=k<o.stamps,c=mkEl('div','position:relative;width:46px;height:54px;flex:0 0 auto'+(on?'':';opacity:.6'));
+      c.innerHTML=on?'<svg viewBox="0 0 48 56" width="46" height="54" aria-hidden="true"><rect x="7" y="3" width="34" height="8" rx="3" fill="'+T+'" opacity=".85"/><path d="M10 11h28l-4 41a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="#fff"/></svg>':'<svg viewBox="0 0 48 56" width="46" height="54" aria-hidden="true"><rect x="7" y="3" width="34" height="8" rx="3" fill="none" stroke="'+T+'" stroke-width="2" stroke-dasharray="4 3"/><path d="M10 11h28l-4 41a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="none" stroke="'+T+'" stroke-width="2" stroke-dasharray="4 3"/></svg>';
+      if(on){if(o.logo){const i=mkEl('img','position:absolute;left:12px;top:20px;width:22px;height:22px;object-fit:contain');i.src=o.logo;i.alt='';c.append(i)}else c.append(mkEl('div','position:absolute;left:0;right:0;top:20px;text-align:center;font-size:20px;font-weight:700;color:'+C,'✓'))}
       rw.append(c)}
     g.append(rw)}
   d.append(g);
@@ -764,6 +764,7 @@ document.getElementById('go').onclick=go;document.getElementById('k').onkeydown=
 if(sessionStorage.getItem('ok'))go();
 </script></body></html>`;
 
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let LANDING = '';
 try { LANDING = require('node:fs').readFileSync(require('node:path').join(__dirname, 'landing.html'), 'utf8'); } catch { /* بدون صفحة تعريفية */ }
 const homePage = () => HEAD('جيت') + `<div class="wrap" style="padding-top:60px"><div class="card" style="display:flex;flex-direction:column;gap:14px"><h1>جيت</h1><p style="margin:0;color:var(--muted)">نظام نداء العملاء من جوالهم.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/admin">لوحة الكاشير</a></div></div></body></html>`;
@@ -1015,7 +1016,11 @@ const server = http.createServer(async (req, res) => {
       const o = db.prepare('SELECT * FROM orders WHERE token=?').get(m[1]); if (!o || !o.phone) return json(res, 404, { error: 'not found' });
       const sh = db.prepare('SELECT slug FROM shops WHERE id=?').get(o.shop_id); const c = ensureCard(o.shop_id, o.phone);
       res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' });
-      return res.end(qrSvg('jeet:' + sh.slug + ':' + c.code));
+      return res.end(qrSvg(baseUrl(req) + '/c/' + sh.slug + '/' + c.code, 2));
+    }
+    if ((m = p.match(/^\/c\/([\w-]+)\/(\d{1,6})$/)) && req.method === 'GET') {
+      const sh = shopBySlug(m[1]); if (!sh) return json(res, 404, { error: 'not found' });
+      return html(res, HEAD('بطاقة ولاء') + '<div class="wrap" style="max-width:460px;padding-top:60px"><div class="card" style="text-align:center"><h1 style="margin-bottom:8px">' + esc(sh.name) + '</h1><p style="margin:0 0 6px">بطاقة ولاء رقم <strong>' + Number(m[2]) + '</strong></p><p style="margin:0;color:var(--muted)">أعطِ هذا الرمز للكاشير ليمسحه أو يبحث برقم البطاقة.</p></div></div></body></html>');
     }
     // ----- التقارير -----
     if (p === '/api/reports' && req.method === 'GET') {
