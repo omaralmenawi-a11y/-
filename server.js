@@ -263,6 +263,7 @@ const profileOf = (s) => ({ name: s.name, slug: s.slug, cr_number: s.cr_number, 
 const linksOf = (s) => ({ map: s.map_url || null, instagram: s.instagram ? 'https://instagram.com/' + s.instagram : null, tiktok: s.tiktok ? 'https://www.tiktok.com/@' + s.tiktok : null, snapchat: s.snapchat ? 'https://www.snapchat.com/add/' + s.snapchat : null });
 for (const c of ["name TEXT NOT NULL DEFAULT ''", 'code INTEGER NOT NULL DEFAULT 0']) { try { db.exec('ALTER TABLE loyalty ADD COLUMN ' + c); } catch { /* موجود */ } }
 try { db.exec("ALTER TABLE shops ADD COLUMN welcome TEXT NOT NULL DEFAULT ''"); } catch { /* موجود */ }
+for (const c of ['claim_at INTEGER NOT NULL DEFAULT 0', 'redeemed_at INTEGER NOT NULL DEFAULT 0']) { try { db.exec('ALTER TABLE loyalty ADD COLUMN ' + c); } catch { /* موجود */ } }
 const cleanName = (v) => String(v || '').replace(/[<>\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
 function ensureCard(shopId, phone, name) {
   db.prepare('INSERT INTO loyalty(shop_id,phone) VALUES(?,?) ON CONFLICT(shop_id,phone) DO NOTHING').run(shopId, phone);
@@ -277,7 +278,7 @@ function ensureCard(shopId, phone, name) {
 function cardFor(shopId, phone) {
   if (!phone) return null;
   const r = ensureCard(shopId, phone);
-  return { stamps: r.stamps, rewards: r.rewards, name: r.name, code: r.code };
+  return { stamps: r.stamps, rewards: r.rewards, name: r.name, code: r.code, claim: r.claim_at > 0 && r.rewards > 0, just: r.redeemed_at > 0 && Date.now() - r.redeemed_at < 600000 };
 }
 function award(shop, order) {
   db.prepare('INSERT INTO loyalty(shop_id,phone) VALUES(?,?) ON CONFLICT(shop_id,phone) DO NOTHING').run(shop.id, order.phone);
@@ -407,7 +408,7 @@ function profileTab(app){
     el('button',{class:'btn',onclick:async()=>{const r=await api('/api/password','POST',{password:np.value});pm.style.color=r.error?'#9b2c2c':'var(--teal)';pm.textContent=r.error||'تم حفظ كلمة المرور';if(!r.error)np.value=''}},'حفظ كلمة المرور'),pm,
     el('button',{class:'btn alt',onclick:()=>{localStorage.removeItem('jeetKey');key=null;if(es)es.close();login()}},'تسجيل خروج')));
 }
-async function load(){orders=(await api('/api/orders')).orders;menu=(await api('/api/menu')).items;if(tab==='loyalty')loy=await api('/api/loyalty');if(tab==='ratings')rat=await api('/api/ratings');if(tab==='reports')rep=await api('/api/reports?days='+days)}
+let rewardName='';let claims=[];async function load(){const o=await api('/api/orders');orders=o.orders;claims=o.claims||[];rewardName=o.reward||'';menu=(await api('/api/menu')).items;if(tab==='loyalty')loy=await api('/api/loyalty');if(tab==='ratings')rat=await api('/api/ratings');if(tab==='reports')rep=await api('/api/reports?days='+days)}
 async function showQr(path,title,caption){
   const r=await fetch(path,{headers:{'x-key':key}});if(!r.ok)return;const svg=await r.text();
   const old=document.getElementById('qrm');if(old)old.remove();
@@ -422,6 +423,12 @@ async function showQr(path,title,caption){
 let tab='orders',rep=null,loy=null,rat=null,days=7;
 const TABS=[['orders','الطلبات'],['menu','المنيو'],['loyalty','الولاء'],['ratings','التقييمات'],['reports','التقارير'],['profile','بيانات المحل']];
 let billing=null,payinfo=null;
+function claimsBanner(){
+  if(!claims.length)return null;
+  return el('div',{style:'display:flex;flex-direction:column;gap:8px;margin-bottom:12px'},claims.map(c=>el('div',{style:'display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-radius:14px;padding:12px 14px;background:#FFC93C;color:#0B2A2E;box-shadow:0 6px 18px rgba(11,42,46,.15)'},
+    el('div',{style:'flex:1 1 200px;line-height:1.6'},el('strong',{style:'font-size:17px'},'🎁 '+(c.name||'عميل')+' يطلب مكافأته'),el('div',{style:'font-size:14px'},rewardName+' · بطاقة رقم '+c.code+' · '+c.phone)),
+    el('button',{class:'btn',onclick:async()=>{const r=await api('/api/loyalty/redeem','POST',{phone:c.phone});if(r.error)alert(r.error);await load();render()}},'تم التسليم'),
+    el('button',{class:'btn alt',onclick:async()=>{await api('/api/loyalty/claim/cancel','POST',{phone:c.phone});await load();render()}},'إلغاء'))))}
 function billBanner(){
   if(!billing||billing.state==='active')return null;
   const exp=billing.state==='expired';
@@ -446,7 +453,7 @@ function render(){
       el('div',{style:'display:flex;gap:14px;flex-wrap:wrap;font-size:15px'},
         el('a',{href:'/screen/'+shop.slug,target:'_blank'},'شاشة الانتظار'),
         el('a',{href:'/m/'+shop.slug,target:'_blank'},'المنيو للعميل'))),
-    billBanner(),
+    billBanner(),claimsBanner(),
     el('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px'},TABS.map(([k,l])=>el('button',{class:'btn '+(tab===k?'':'alt'),onclick:async()=>{tab=k;await load();render()}},l))));
   if(tab==='orders')ordersTab(app);else if(tab==='menu')menuTab(app);else if(tab==='loyalty')loyaltyTab(app);else if(tab==='ratings')ratingsTab(app);else if(tab==='profile')profileTab(app);else reportsTab(app);
 }
@@ -630,7 +637,13 @@ async function load(){
   if(lo&&lo.card){
     s2.append(brandCard({color:BC,logo:r.brand.logo,name:r.shop,stamps:lo.card.stamps,needed:lo.needed,reward:lo.reward,rewards:lo.card.rewards,person:lo.card.name,order:r.order.number,code:lo.card.code,qr:'/api/o/'+token+'/card.svg'}));
     if(!lo.card.name){const nc=mk('div','margin-top:10px');nc.className='card';const ni=document.createElement('input');ni.placeholder='اسمك (يظهر على البطاقة)';ni.value=nv;ni.oninput=()=>{nv=ni.value};const nm=mk('p','margin:6px 0 0;color:#9b2c2c');const nb=mk('button','margin-top:8px;width:100%','حفظ الاسم');nb.className='btn';nb.onclick=async()=>{const x=await fetch('/api/o/'+token+'/name',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:ni.value})}).then(r=>r.json());if(x.error)nm.textContent=x.error;else{nv='';load()}};nc.append(ni,nb,nm);s2.append(nc)}
-    if(lo.card.rewards>0)s2.append(mk('p','margin:10px 4px 0;font-weight:600','عندك مكافأة جاهزة: '+lo.reward+'. قل للكاشير.'));
+    if(lo.card.rewards>0){
+      const cl=mk('div','margin-top:12px;display:flex;flex-direction:column;gap:8px');
+      cl.append(mk('p','margin:0 4px;font-weight:600','🎁 عندك مكافأة جاهزة: '+lo.reward));
+      if(lo.card.claim){cl.append(mk('div','background:#FFF3CF;color:#5E4200;border-radius:14px;padding:12px 14px;font-weight:600','تم إرسال طلبك للكاشير، انتظر يسلّمك مكافأتك.'))}
+      else{const cb=mk('button','min-height:56px;border:0;border-radius:16px;background:#FFC93C;color:#0B2A2E;font-size:19px;font-weight:700','استلم مكافأتي');cb.onclick=async()=>{cb.disabled=true;const x=await fetch('/api/o/'+token+'/claim',{method:'POST'}).then(r=>r.json());if(x.error){cb.disabled=false;cb.textContent=x.error}else load()};cl.append(cb)}
+      s2.append(cl)}
+    else if(lo.card.just)s2.append(mk('div','margin-top:12px;background:#E3F4EE;color:#0B5A4A;border-radius:14px;padding:12px 14px;font-weight:600','تم تسليم مكافأتك 🎉 بالعافية!'));
     if(st!=='done')s2.append(mk('p','margin:8px 4px 0;color:var(--muted);font-size:14px','يُضاف الختم تلقائياً لما يتم تسليم هذا الطلب.'))}
   else if(lo){const cd=mk('div','text-align:right');cd.className='card';
     cd.append(mk('h3','margin-bottom:8px','بطاقة الولاء'),mk('p','margin:0 0 10px',(st==='done'?'سجّل جوالك الحين وناخذ لك ختم هذا الطلب. ':'سجّل جوالك واجمع ختم مع كل طلب. ')+'المكافأة: '+lo.reward));
@@ -1117,10 +1130,28 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/loyalty/redeem' && req.method === 'POST') {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
       const b = await readBody(req);
-      const r = db.prepare('UPDATE loyalty SET rewards=rewards-1 WHERE shop_id=? AND phone=? AND rewards>0').run(s.id, String(b.phone || ''));
+      const r = db.prepare('UPDATE loyalty SET rewards=rewards-1, claim_at=0, redeemed_at=? WHERE shop_id=? AND phone=? AND rewards>0').run(Date.now(), s.id, String(b.phone || ''));
       if (!r.changes) return json(res, 400, { error: 'لا توجد مكافأة لهذا الرقم' });
       publish('admin:' + s.id);
       const o = db.prepare("SELECT token FROM orders WHERE shop_id=? AND phone=? ORDER BY id DESC LIMIT 1").get(s.id, String(b.phone || ''));
+      if (o) publish('order:' + o.token);
+      return json(res, 200, { ok: true });
+    }
+    if ((m = p.match(/^\/api\/o\/([a-f0-9]+)\/claim$/)) && req.method === 'POST') {
+      if (limited('claim', ip, 10, 600000)) return tooMany(res);
+      const o = db.prepare('SELECT * FROM orders WHERE token=?').get(m[1]);
+      if (!o || !o.phone) return json(res, 404, { error: 'not found' });
+      const r = db.prepare('UPDATE loyalty SET claim_at=? WHERE shop_id=? AND phone=? AND rewards>0 AND claim_at=0').run(Date.now(), o.shop_id, o.phone);
+      if (!r.changes) return json(res, 400, { error: 'لا توجد مكافأة جاهزة أو أنك أرسلت الطلب مسبقاً' });
+      publish('admin:' + o.shop_id); publish('order:' + o.token);
+      return json(res, 200, { ok: true });
+    }
+    if (p === '/api/loyalty/claim/cancel' && req.method === 'POST') {
+      const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
+      const b = await readBody(req);
+      db.prepare('UPDATE loyalty SET claim_at=0 WHERE shop_id=? AND phone=?').run(s.id, String(b.phone || ''));
+      publish('admin:' + s.id);
+      const o = db.prepare('SELECT token FROM orders WHERE shop_id=? AND phone=? ORDER BY id DESC LIMIT 1').get(s.id, String(b.phone || ''));
       if (o) publish('order:' + o.token);
       return json(res, 200, { ok: true });
     }
@@ -1273,7 +1304,8 @@ const server = http.createServer(async (req, res) => {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
       if (req.method === 'GET') {
         const rows = db.prepare("SELECT * FROM orders WHERE shop_id=? AND day=? AND status!='done' ORDER BY id").all(s.id, today());
-        return json(res, 200, { orders: rows.map(pub) });
+        const claims = db.prepare('SELECT phone, name, code FROM loyalty WHERE shop_id=? AND claim_at>0 AND rewards>0 ORDER BY claim_at').all(s.id);
+        return json(res, 200, { orders: rows.map(pub), claims, reward: s.reward });
       }
       if (req.method === 'POST') {
         if (billingOf(s).state === 'expired') return json(res, 402, { error: 'انتهت الفترة التجريبية. اشترك لمتابعة استقبال الطلبات (تفاصيل التحويل في تبويب بيانات المحل).' });
