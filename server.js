@@ -261,10 +261,22 @@ function validateProfile(b, needSocial) {
 }
 const profileOf = (s) => ({ name: s.name, slug: s.slug, cr_number: s.cr_number, owner_phone: s.owner_phone, address: s.address, branches: s.branches, map_url: s.map_url, instagram: s.instagram, tiktok: s.tiktok, snapchat: s.snapchat });
 const linksOf = (s) => ({ map: s.map_url || null, instagram: s.instagram ? 'https://instagram.com/' + s.instagram : null, tiktok: s.tiktok ? 'https://www.tiktok.com/@' + s.tiktok : null, snapchat: s.snapchat ? 'https://www.snapchat.com/add/' + s.snapchat : null });
+for (const c of ["name TEXT NOT NULL DEFAULT ''", 'code INTEGER NOT NULL DEFAULT 0']) { try { db.exec('ALTER TABLE loyalty ADD COLUMN ' + c); } catch { /* موجود */ } }
+const cleanName = (v) => String(v || '').replace(/[<>\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
+function ensureCard(shopId, phone, name) {
+  db.prepare('INSERT INTO loyalty(shop_id,phone) VALUES(?,?) ON CONFLICT(shop_id,phone) DO NOTHING').run(shopId, phone);
+  let r = db.prepare('SELECT * FROM loyalty WHERE shop_id=? AND phone=?').get(shopId, phone);
+  if (!r.code) {
+    const n = db.prepare('SELECT MAX(COALESCE(MAX(code),0),100)+1 AS n FROM loyalty WHERE shop_id=?').get(shopId).n;
+    db.prepare('UPDATE loyalty SET code=? WHERE shop_id=? AND phone=?').run(n, shopId, phone);
+  }
+  if (name) db.prepare('UPDATE loyalty SET name=? WHERE shop_id=? AND phone=?').run(name, shopId, phone);
+  return db.prepare('SELECT * FROM loyalty WHERE shop_id=? AND phone=?').get(shopId, phone);
+}
 function cardFor(shopId, phone) {
   if (!phone) return null;
-  const r = db.prepare('SELECT stamps, rewards FROM loyalty WHERE shop_id=? AND phone=?').get(shopId, phone);
-  return { stamps: r ? r.stamps : 0, rewards: r ? r.rewards : 0 };
+  const r = ensureCard(shopId, phone);
+  return { stamps: r.stamps, rewards: r.rewards, name: r.name, code: r.code };
 }
 function award(shop, order) {
   db.prepare('INSERT INTO loyalty(shop_id,phone) VALUES(?,?) ON CONFLICT(shop_id,phone) DO NOTHING').run(shop.id, order.phone);
@@ -296,19 +308,22 @@ function slugify(name) {
 const CARD_JS = `
 function ink(c){const n=parseInt(c.slice(1),16);return (((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000)>150?'#0B2A2E':'#FFFFFF'}
 function brandCard(o){
-  const C=o.color||'#0E6B6B',T=ink(C);
-  const d=document.createElement('div');d.style.cssText='background:'+C+';color:'+T+';border-radius:22px;padding:18px;box-shadow:0 8px 24px rgba(11,42,46,.18);text-align:right';
-  const h=document.createElement('div');h.style.cssText='display:flex;align-items:center;gap:12px;margin-bottom:14px';
-  if(o.logo){const i=document.createElement('img');i.src=o.logo;i.alt='';i.style.cssText='width:44px;height:44px;border-radius:12px;object-fit:contain;background:#fff;padding:3px';h.append(i)}
-  const t=document.createElement('div'),n=document.createElement('strong'),sp=document.createElement('span');
-  n.textContent=o.name;n.style.cssText='display:block;font-size:18px';sp.textContent='بطاقة الولاء';sp.style.cssText='font-size:13px;opacity:.8';t.append(n,sp);h.append(t);d.append(h);
-  const g=document.createElement('div');g.style.cssText='display:flex;flex-wrap:wrap;gap:10px';
-  for(let k=0;k<o.needed;k++){const c=document.createElement('div'),on=k<o.stamps;
-    c.style.cssText='width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;'+(on?(o.logo?'background:#fff':'background:'+T+';color:'+C):'border:2px dashed '+T+';opacity:.55');
-    if(on){if(o.logo){const i=document.createElement('img');i.src=o.logo;i.alt='';i.style.cssText='width:30px;height:30px;object-fit:contain;border-radius:50%';c.append(i)}else c.textContent='✓'}
+  const C=o.color||'#0E6B6B',T=ink(C),mkEl=(t,css,x)=>{const e=document.createElement(t);if(css)e.style.cssText=css;if(x!=null)e.textContent=x;return e};
+  const d=mkEl('div','background:'+C+';color:'+T+';border-radius:26px;padding:20px;box-shadow:0 8px 24px rgba(11,42,46,.18);text-align:right;display:flex;flex-direction:column;gap:16px');
+  const h=mkEl('div','display:flex;align-items:center;gap:12px');
+  if(o.logo){const i=mkEl('img','width:52px;height:52px;border-radius:14px;object-fit:contain;background:#fff;padding:3px');i.src=o.logo;i.alt='';h.append(i)}
+  const t=mkEl('div','flex:1;min-width:0');t.append(mkEl('strong','display:block;font-size:19px',o.name),mkEl('span','font-size:13px;opacity:.85','اجمع '+o.needed+' أختام واحصل على: '+o.reward));h.append(t);d.append(h);
+  const g=mkEl('div','display:flex;flex-wrap:wrap;gap:10px;justify-content:center');
+  for(let k=0;k<o.needed;k++){const on=k<o.stamps,c=mkEl('div','width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;'+(on?(o.logo?'background:#fff':'background:'+T+';color:'+C):'border:2px dashed '+T+';opacity:.55'));
+    if(on){if(o.logo){const i=mkEl('img','width:32px;height:32px;object-fit:contain;border-radius:50%');i.src=o.logo;i.alt='';c.append(i)}else c.textContent='✓'}
     g.append(c)}
   d.append(g);
-  const f=document.createElement('p');f.style.cssText='margin:14px 0 0;font-size:15px';f.textContent=o.stamps+' من '+o.needed+' · المكافأة: '+o.reward;d.append(f);
+  const row=mkEl('div','display:flex;justify-content:space-between;gap:10px');
+  const cell=(l,v)=>{const x=mkEl('div','flex:1;min-width:0');x.append(mkEl('div','font-size:12px;opacity:.8',l),mkEl('div','font-size:17px;font-weight:600;word-break:break-word',v));return x};
+  row.append(cell('العميل',o.person||'—'),cell('رقم الطلب',o.order!=null?'#'+o.order:'—'),cell('متبقي للجائزة',String(Math.max(0,o.needed-o.stamps))));d.append(row);
+  if(o.rewards>0)d.append(mkEl('div','background:'+T+';color:'+C+';border-radius:12px;padding:8px 12px;font-weight:600;text-align:center','مكافآت جاهزة: '+o.rewards));
+  if(o.qr){const bx=mkEl('div','align-self:center;background:#fff;border-radius:18px;padding:12px 12px 8px;text-align:center;color:#0B2A2E');
+    const im=mkEl('img','width:150px;height:150px;display:block');im.src=o.qr;im.alt='رمز البطاقة';bx.append(im,mkEl('div','font-size:15px;font-weight:600;margin-top:4px','بطاقة رقم '+o.code));d.append(bx)}
   return d}
 `;
 const CSS = `
@@ -480,7 +495,7 @@ let bd=null;
 function brandEditor(app){
   if(!bd)bd={color:loy.brand.color||'#0E6B6B',logo:loy.brand.logo,newLogo:null,remove:false,msg:''};
   const prev=el('div',{style:'flex:1 1 280px'}),msg=el('p',{style:'margin:0;color:#9b2c2c;font-size:14px;flex:1 1 100%'},bd.msg);
-  const draw=()=>prev.replaceChildren(brandCard({color:bd.color,logo:bd.newLogo||(bd.remove?null:bd.logo),name:shop.name,stamps:3,needed:loy.needed,reward:loy.reward}));
+  const draw=()=>prev.replaceChildren(brandCard({color:bd.color,logo:bd.newLogo||(bd.remove?null:bd.logo),name:shop.name,stamps:3,needed:loy.needed,reward:loy.reward,person:'اسم العميل',order:12,code:101,qr:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h3v3H0zM7 0h3v3H7zM0 7h3v3H0zM4 4h2v2H4zM7 7h3v3H7z"/></svg>')}));
   const ci=el('input',{type:'color',value:bd.color,style:'min-height:46px;padding:4px;width:80px'});ci.oninput=()=>{bd.color=ci.value;draw()};
   const fi=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp'});
   fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{const bm=await createImageBitmap(f),k=Math.min(1,192/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(bm.width*k));cv.height=Math.max(1,Math.round(bm.height*k));cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);bd.newLogo=cv.toDataURL('image/png');bd.remove=false;msg.textContent='';draw()}catch(e){msg.textContent='تعذر قراءة الصورة. استخدم PNG أو JPG أو WebP.'}};
@@ -501,11 +516,13 @@ function loyaltyTab(app){
     el('button',{class:'btn',onclick:async()=>{await api('/api/loyalty/settings','POST',{needed:n.value,reward:r.value});loy=await api('/api/loyalty');render()}},'حفظ')));
   app.append(el('p',{style:'color:var(--muted);margin:0 0 12px'},'الختم يُضاف تلقائياً لما تسلّم الطلب، بدون أي شي منك. يكفي أن العميل سجّل جواله.'));
   if(!loy.customers.length)app.append(el('p',{style:'color:var(--muted)'},'ما فيه عملاء مسجلين بعد.'));
-  for(const c of loy.customers)app.append(el('div',{class:'card',style:'display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:8px'},
-    el('strong',{style:'flex:1 1 140px;direction:ltr;text-align:right'},'+'+c.phone),
+  const q=el('input',{placeholder:'ابحث برقم البطاقة أو الاسم أو الجوال'}),list=el('div',{});
+  const draw=()=>{const t=q.value.trim().toLowerCase();list.replaceChildren(...loy.customers.filter(c=>!t||String(c.code).includes(t)||(c.name||'').toLowerCase().includes(t)||c.phone.includes(t)).map(c=>el('div',{class:'card',style:'display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:8px'},
+    el('div',{style:'flex:1 1 160px'},el('strong',{},c.name||'بدون اسم'),el('div',{style:'direction:ltr;text-align:right;color:var(--muted);font-size:14px'},'+'+c.phone+'  ·  بطاقة '+c.code)),
     el('span',{style:'flex:1 1 120px;color:var(--muted)'},c.stamps+' من '+loy.needed+' أختام'),
     c.rewards>0?el('span',{class:'badge ready'},'مكافآت: '+c.rewards):null,
-    c.rewards>0?el('button',{class:'btn sun',onclick:async()=>{await api('/api/loyalty/redeem','POST',{phone:c.phone});loy=await api('/api/loyalty');render()}},'صرف المكافأة'):null));
+    c.rewards>0?el('button',{class:'btn sun',onclick:async()=>{await api('/api/loyalty/redeem','POST',{phone:c.phone});loy=await api('/api/loyalty');render()}},'صرف المكافأة'):null)))};
+  q.oninput=draw;app.append(q,el('div',{style:'height:10px'}),list);draw();
 }
 function ratingsTab(app){
   if(!rat)return app.append(el('p',{},'جاري التحميل...'));
@@ -565,7 +582,7 @@ const orderPage = (token) => HEAD('طلبك', '<link rel="manifest" href="/manif
 <p style="text-align:center;color:var(--muted);font-size:13px;margin:24px 0 0">يعمل بواسطة <strong>جيت</strong><br><a href="/privacy">الخصوصية</a> · <a href="/terms">الشروط</a></p></div>
 <script>
 ${CARD_JS}
-const token=${js(token)};let last=null,ctx=null,rsel=0,rfb='',pv='',soundOn=false;
+const token=${js(token)};let last=null,ctx=null,rsel=0,rfb='',pv='',nv='',nmv='',soundOn=false;
 function beep(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.25,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+.3);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.3)})}catch{}}
 const mk=(tag,css,text)=>{const e=document.createElement(tag);if(css)e.style.cssText=css;if(text!=null)e.textContent=text;return e};
 const car=document.getElementById('car');
@@ -600,14 +617,15 @@ async function load(){
   // الشريحة 2: بطاقة الولاء
   const s2=mk('div','');s2.className='sl';const lo=r.loyalty;
   if(lo&&lo.card){
-    s2.append(brandCard({color:BC,logo:r.brand.logo,name:r.shop,stamps:lo.card.stamps,needed:lo.needed,reward:lo.reward}));
+    s2.append(brandCard({color:BC,logo:r.brand.logo,name:r.shop,stamps:lo.card.stamps,needed:lo.needed,reward:lo.reward,rewards:lo.card.rewards,person:lo.card.name,order:r.order.number,code:lo.card.code,qr:'/api/o/'+token+'/card.svg'}));
+    if(!lo.card.name){const nc=mk('div','margin-top:10px');nc.className='card';const ni=document.createElement('input');ni.placeholder='اسمك (يظهر على البطاقة)';ni.value=nv;ni.oninput=()=>{nv=ni.value};const nm=mk('p','margin:6px 0 0;color:#9b2c2c');const nb=mk('button','margin-top:8px;width:100%','حفظ الاسم');nb.className='btn';nb.onclick=async()=>{const x=await fetch('/api/o/'+token+'/name',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:ni.value})}).then(r=>r.json());if(x.error)nm.textContent=x.error;else{nv='';load()}};nc.append(ni,nb,nm);s2.append(nc)}
     if(lo.card.rewards>0)s2.append(mk('p','margin:10px 4px 0;font-weight:600','عندك مكافأة جاهزة: '+lo.reward+'. قل للكاشير.'));
     if(st!=='done')s2.append(mk('p','margin:8px 4px 0;color:var(--muted);font-size:14px','يُضاف الختم تلقائياً لما يتم تسليم هذا الطلب.'))}
   else if(lo){const cd=mk('div','text-align:right');cd.className='card';
     cd.append(mk('h3','margin-bottom:8px','بطاقة الولاء'),mk('p','margin:0 0 10px',(st==='done'?'سجّل جوالك الحين وناخذ لك ختم هذا الطلب. ':'سجّل جوالك واجمع ختم مع كل طلب. ')+'المكافأة: '+lo.reward));
-    const inp=document.createElement('input');inp.placeholder='05xxxxxxxx';inp.inputMode='tel';inp.value=pv;inp.oninput=()=>{pv=inp.value};cd.append(inp);
+    const ni2=document.createElement('input');ni2.placeholder='اسمك';ni2.value=nmv;ni2.oninput=()=>{nmv=ni2.value};ni2.style.marginBottom='8px';cd.append(ni2);const inp=document.createElement('input');inp.placeholder='05xxxxxxxx';inp.inputMode='tel';inp.value=pv;inp.oninput=()=>{pv=inp.value};cd.append(inp);
     const msg=mk('p','margin:6px 0 0;color:#9b2c2c');const b=mk('button','margin-top:10px;width:100%','سجّلني');b.className='btn';
-    b.onclick=async()=>{const x=await fetch('/api/o/'+token+'/phone',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:inp.value})}).then(r=>r.json());if(x.error)msg.textContent=x.error;else{pv='';load()}};
+    b.onclick=async()=>{const x=await fetch('/api/o/'+token+'/phone',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:inp.value,name:ni2.value})}).then(r=>r.json());if(x.error)msg.textContent=x.error;else{pv='';nmv='';load()}};
     cd.append(b,msg);s2.append(cd)}
   const slides=[s1];if(lo)slides.push(s2);
   // الشريحة 3: التقييم
@@ -929,7 +947,7 @@ const server = http.createServer(async (req, res) => {
     // ----- الولاء -----
     if (p === '/api/loyalty' && req.method === 'GET') {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
-      const customers = db.prepare('SELECT phone, stamps, rewards FROM loyalty WHERE shop_id=? ORDER BY rewards DESC, stamps DESC LIMIT 100').all(s.id);
+      const customers = db.prepare('SELECT phone, name, code, stamps, rewards FROM loyalty WHERE shop_id=? ORDER BY rewards DESC, stamps DESC LIMIT 300').all(s.id);
       return json(res, 200, { needed: s.stamps_needed, reward: s.reward, customers, brand: brandOf(s) });
     }
     if (p === '/api/brand' && req.method === 'POST') {
@@ -974,12 +992,26 @@ const server = http.createServer(async (req, res) => {
       if (limited('phone', ip, 10, 600000)) return tooMany(res);
       const o = db.prepare('SELECT * FROM orders WHERE token=?').get(m[1]);
       if (!o) return json(res, 404, { error: 'not found' });
-      const phone = normPhone((await readBody(req)).phone);
+      const body = await readBody(req); const phone = normPhone(body.phone); const nm = cleanName(body.name);
+      if (nm.length < 2) return json(res, 400, { error: 'اكتب اسمك (حرفين على الأقل)' });
       if (!phone) return json(res, 400, { error: 'اكتب رقم جوال سعودي صحيح، مثل 0551234567' });
       if (o.stamped) return json(res, 400, { error: 'تم احتساب هذا الطلب' });
       db.prepare('UPDATE orders SET phone=? WHERE id=?').run(phone, o.id);
+      ensureCard(o.shop_id, phone, nm);
       if (o.status === 'done') award(db.prepare('SELECT * FROM shops WHERE id=?').get(o.shop_id), { id: o.id, phone });
       publish('order:' + o.token); publish('admin:' + o.shop_id); return json(res, 200, { ok: true });
+    }
+    if ((m = p.match(/^\/api\/o\/([a-f0-9]+)\/name$/)) && req.method === 'POST') {
+      if (limited('phone', ip, 10, 600000)) return tooMany(res);
+      const o = db.prepare('SELECT * FROM orders WHERE token=?').get(m[1]); if (!o || !o.phone) return json(res, 404, { error: 'not found' });
+      const nm = cleanName((await readBody(req)).name); if (nm.length < 2) return json(res, 400, { error: 'اكتب اسمك (حرفين على الأقل)' });
+      ensureCard(o.shop_id, o.phone, nm); publish('order:' + o.token); return json(res, 200, { ok: true });
+    }
+    if ((m = p.match(/^\/api\/o\/([a-f0-9]+)\/card\.svg$/)) && req.method === 'GET') {
+      const o = db.prepare('SELECT * FROM orders WHERE token=?').get(m[1]); if (!o || !o.phone) return json(res, 404, { error: 'not found' });
+      const sh = db.prepare('SELECT slug FROM shops WHERE id=?').get(o.shop_id); const c = ensureCard(o.shop_id, o.phone);
+      res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(qrSvg('jeet:' + sh.slug + ':' + c.code));
     }
     // ----- التقارير -----
     if (p === '/api/reports' && req.method === 'GET') {
