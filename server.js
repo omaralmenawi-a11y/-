@@ -611,6 +611,7 @@ async function load(){
   if(isReady){const b=mk('div','');b.className='shake';b.innerHTML=${js(BELL)};c.append(b)}
   c.append(mk('h2','font-size:24px',TXT[st][0]),mk('p','margin:0;opacity:.8',TXT[st][1]));
   if(r.order.pay&&st!=='done')c.append(mk('span','font-size:14px;opacity:.8','الدفع: '+r.order.pay));
+  if(st==='done'&&r.menu&&r.menu.count>0){const a=mk('a','width:100%;min-height:56px;border-radius:14px;background:#FFC93C;color:#0B2A2E;font-size:20px;font-weight:600;text-decoration:none','اطلب مرة ثانية');a.href=r.menu.url;a.className='lnk';c.append(a)}
   if(isReady){const btn=mk('button','width:100%;border:0;border-radius:14px;background:'+ink(RC)+';color:'+RC+';font-size:22px;min-height:56px;font-weight:600','جيت');btn.onclick=()=>fetch('/api/o/'+token+'/coming',{method:'POST'});c.append(btn)}
   if(st!=='done'){const pl=mk('button','background:'+(dark?'rgba(255,255,255,.1)':'rgba(0,0,0,.08)'));pl.className='pill';
     const ic=mk('span','display:flex');ic.innerHTML=${js(BELL)}.replace(/width="72" height="72"/,'width="18" height="18"');
