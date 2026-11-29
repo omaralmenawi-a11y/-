@@ -566,7 +566,8 @@ boot();
 
 const ICON_MENU = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M9 9h6M9 13h6"/></svg>';
 const ICON_PIN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
-const orderPage = (token) => HEAD('طلبك', '<link rel="manifest" href="/manifest/' + token + '.json">') + `
+const appleTags = (slug, name) => '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="' + esc(String(name).slice(0, 14)) + '"><link rel="apple-touch-icon" href="/logo/' + esc(slug) + '">';
+const orderPage = (token, sh) => HEAD('طلبك', '<link rel="manifest" href="/manifest/' + token + '.json">' + (sh ? appleTags(sh.slug, sh.name) : '')) + `
 <style>
 .led{font-family:'Readex Pro',sans-serif;font-weight:800;font-size:120px;line-height:1.05;letter-spacing:8px;color:transparent;background:radial-gradient(circle at 50% 50%,var(--dot,#FFC93C) 0 46%,transparent 54%) 0 0/6px 6px;-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 7px var(--glow,rgba(255,201,60,.5)))}
 #car{scrollbar-width:none}#car::-webkit-scrollbar{display:none}
@@ -579,10 +580,10 @@ const orderPage = (token) => HEAD('طلبك', '<link rel="manifest" href="/manif
 <div id="hd" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0 18px;text-align:center"></div>
 <div id="car" style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;-webkit-overflow-scrolling:touch"></div>
 <div id="dots" style="display:flex;justify-content:center;gap:6px;margin:12px 0 16px"></div>
+<div id="pushbox" style="margin:0 0 14px"></div>
 <div id="rate" style="margin-bottom:14px"></div>
 <div id="links" style="display:flex;flex-direction:column;gap:10px"></div>
 <div id="soc" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:16px 0"></div>
-<div id="pushbox" style="margin-top:8px"></div>
 <p style="text-align:center;color:var(--muted);font-size:13px;margin:24px 0 0">يعمل بواسطة <strong>جيت</strong><br><a href="/privacy">الخصوصية</a> · <a href="/terms">الشروط</a></p></div>
 <script>
 ${CARD_JS}
@@ -770,7 +771,7 @@ let LANDING = '';
 try { LANDING = require('node:fs').readFileSync(require('node:path').join(__dirname, 'landing.html'), 'utf8'); } catch { /* بدون صفحة تعريفية */ }
 const homePage = () => HEAD('جيت') + `<div class="wrap" style="padding-top:60px"><div class="card" style="display:flex;flex-direction:column;gap:14px"><h1>جيت</h1><p style="margin:0;color:var(--muted)">نظام نداء العملاء من جوالهم.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/admin">لوحة الكاشير</a></div></div></body></html>`;
 
-const menuPage = (slug) => HEAD('المنيو') + `
+const menuPage = (slug, sh) => HEAD('المنيو', '<link rel="manifest" href="/manifest/shop/' + slug + '.json">' + (sh ? appleTags(sh.slug, sh.name) : '')) + `
 <style>
 body{background:#F7FBF9}
 .hero{border-radius:0 0 30px 30px;padding:26px 18px 28px;display:flex;align-items:center;gap:14px;box-shadow:0 10px 30px rgba(11,42,46,.14)}
@@ -872,12 +873,15 @@ function drawLines(){const L=$('lines');L.replaceChildren();
 function openSheet(){drawLines();$('ov').style.display='flex';document.body.style.overflow='hidden'}
 function closeSheet(){$('ov').style.display='none';document.body.style.overflow=''}
 async function send(){const err=$('err');err.textContent='';
+  const standalone=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  let permP=null;if(standalone&&('Notification' in window)&&Notification.permission==='default'){try{permP=Notification.requestPermission()}catch(e){}}
   const lines=Object.entries(cart).filter(e=>e[1]>0).map(e=>({id:+e[0],qty:e[1]}));
   const car={name:$('cn').value.trim(),color:$('cc').value.trim(),plate:$('cp').value.trim()};
   if(mode==='car'&&!(car.name&&car.color&&car.plate)){err.textContent='اكتب اسم السيارة ولونها ورقم اللوحة';return}
   const info=$('info').value.trim();if(mode==='table'&&!info){err.textContent='اكتب '+MODES[mode][1];return}
   if(!pay){err.textContent='اختر طريقة الدفع';return}
   const r=await fetch('/api/m/'+slug+'/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items:lines,mode,info,car,pay,note:$('nt').value,phone:$('ph').value})}).then(r=>r.json());
+  if(permP){try{await permP}catch(e){}}
   if(r.token)location.href='/o/'+r.token;else err.textContent=r.error||'تعذر إرسال الطلب'}
 init();
 </script></body></html>`;
@@ -901,10 +905,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET') {
       if (p === '/') return html(res, LANDING || homePage());
       if (p === '/admin') return html(res, adminPage());
-      if ((m = p.match(/^\/o\/([a-f0-9]+)$/))) return html(res, orderPage(m[1]));
+      if ((m = p.match(/^\/o\/([a-f0-9]+)$/))) { const oo = db.prepare('SELECT shop_id FROM orders WHERE token=?').get(m[1]); return html(res, orderPage(m[1], oo && db.prepare('SELECT slug,name FROM shops WHERE id=?').get(oo.shop_id))); }
       if ((m = p.match(/^\/s\/([\w-]+)$/))) { const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' }); if (process.env.ALLOW_NUMBER_LOOKUP === '1') return html(res, findPage(s.slug, s.name)); res.writeHead(302, { location: '/m/' + s.slug }); return res.end(); }
       if ((m = p.match(/^\/screen\/([\w-]+)$/))) return html(res, screenPage(m[1]));
-      if ((m = p.match(/^\/m\/([\w-]+)$/))) return html(res, menuPage(m[1]));
+      if ((m = p.match(/^\/m\/([\w-]+)$/))) return html(res, menuPage(m[1], shopBySlug(m[1])));
       if ((m = p.match(/^\/img\/(\d+)$/))) {
         const im = db.prepare('SELECT image, image_mime FROM menu_items WHERE id=?').get(m[1]); if (!im || !im.image) return json(res, 404, { error: 'not found' });
         res.writeHead(200, { 'content-type': im.image_mime, 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; sandbox" });
@@ -916,6 +920,12 @@ const server = http.createServer(async (req, res) => {
         return res.end(Buffer.from(ls.logo));
       }
       if (p === '/sw.js') { res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'service-worker-allowed': '/', 'cache-control': 'no-cache' }); return res.end(SW_JS); }
+      if ((m = p.match(/^\/manifest\/shop\/([\w-]+)\.json$/))) {
+        const ms = shopBySlug(m[1]); if (!ms) return json(res, 404, { error: 'not found' });
+        res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8' });
+        return res.end(JSON.stringify({ name: ms.name, short_name: ms.name.slice(0, 12), start_url: '/m/' + ms.slug, scope: '/', display: 'standalone', lang: 'ar', dir: 'rtl', background_color: '#F7FBF9', theme_color: ms.brand_color || '#0E6B6B',
+          icons: ms.logo ? [{ src: '/logo/' + ms.slug + '?v=' + ms.brand_v, sizes: '192x192', type: ms.logo_mime, purpose: 'any' }] : [] }));
+      }
       if ((m = p.match(/^\/manifest\/([a-f0-9]+)\.json$/))) {
         const mo = db.prepare('SELECT shop_id FROM orders WHERE token=?').get(m[1]);
         const ms = mo && db.prepare('SELECT * FROM shops WHERE id=?').get(mo.shop_id);
