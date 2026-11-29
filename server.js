@@ -742,6 +742,8 @@ document.getElementById('go').onclick=go;document.getElementById('k').onkeydown=
 if(sessionStorage.getItem('ok'))go();
 </script></body></html>`;
 
+let LANDING = '';
+try { LANDING = require('node:fs').readFileSync(require('node:path').join(__dirname, 'landing.html'), 'utf8'); } catch { /* بدون صفحة تعريفية */ }
 const homePage = () => HEAD('جيت') + `<div class="wrap" style="padding-top:60px"><div class="card" style="display:flex;flex-direction:column;gap:14px"><h1>جيت</h1><p style="margin:0;color:var(--muted)">نظام نداء العملاء من جوالهم.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/admin">لوحة الكاشير</a></div></div></body></html>`;
 
 const menuPage = (slug) => HEAD('المنيو') + `
@@ -809,7 +811,7 @@ const server = http.createServer(async (req, res) => {
   let m;
   try {
     if (req.method === 'GET') {
-      if (p === '/') return html(res, homePage());
+      if (p === '/') return html(res, LANDING || homePage());
       if (p === '/admin') return html(res, adminPage());
       if ((m = p.match(/^\/o\/([a-f0-9]+)$/))) return html(res, orderPage(m[1]));
       if ((m = p.match(/^\/s\/([\w-]+)$/))) { const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' }); if (process.env.ALLOW_NUMBER_LOOKUP === '1') return html(res, findPage(s.slug, s.name)); res.writeHead(302, { location: '/m/' + s.slug }); return res.end(); }

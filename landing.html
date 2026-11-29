@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>جيت - نداء العملاء من جوالهم</title>
+<meta name="description" content="جيت: نظام نداء العملاء من جوالهم للمقاهي والمطاعم، بدون تطبيق وبدون أجهزة بيجر.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F7FBF9}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:3px solid #0E6B6B;outline-offset:3px}
+a.jeet-btn:hover{filter:brightness(.94)}
+@keyframes jeet-ring{0%,100%{transform:rotate(0)}15%{transform:rotate(-8deg)}30%{transform:rotate(8deg)}45%{transform:rotate(-6deg)}60%{transform:rotate(6deg)}75%{transform:rotate(0)}}
+@keyframes jeet-pulse{0%{transform:scale(.8);opacity:.7}100%{transform:scale(1.6);opacity:0}}
+.jeet-ring{animation:jeet-ring 1.1s infinite;transform-origin:50% 20%}
+.jeet-pulse{animation:jeet-pulse 1.6s infinite}
+@media (prefers-reduced-motion:reduce){.jeet-ring,.jeet-pulse{animation:none}}
+</style>
+
+</head>
+<body>
+
+
+
+<div dir="rtl" style="font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#0B2A2E;line-height:1.7;overflow:hidden">
+
+<!-- HERO -->
+<header style="position:relative;background:linear-gradient(180deg,#DDF1E9 0%,#EEF8F4 70%,#F7FBF9 100%)">
+<div style="position:absolute;top:-180px;left:-120px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,#FFE08A 0%,rgba(255,224,138,0) 70%);opacity:.7"></div>
+<div style="position:absolute;top:240px;right:-200px;width:560px;height:560px;border-radius:50%;background:radial-gradient(circle,#B7E3D5 0%,rgba(183,227,213,0) 70%);opacity:.8"></div>
+<div style="position:relative;max-width:1180px;margin:0 auto;padding:20px 24px 88px;display:flex;flex-direction:column;gap:56px">
+
+<nav style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:999px;padding:10px 12px 10px 20px;box-shadow:0 8px 24px rgba(11,42,46,.06)">
+<a href="#top" style="display:flex;align-items:center;gap:10px;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:26px;line-height:1">
+<span style="width:38px;height:38px;border-radius:12px;background:#FFC93C;color:#0B2A2E;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>جيت</a>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;font-size:16px">
+<a href="#services" style="color:#1F4A4F;padding:10px 4px">الخدمات</a><a href="#how" style="color:#1F4A4F;padding:10px 4px">كيف يشتغل</a><a href="#pricing" style="color:#1F4A4F;padding:10px 4px">الأسعار</a><a href="#faq" style="color:#1F4A4F;padding:10px 4px">الأسئلة</a>
+<a class="jeet-btn" href="/admin" style="background:#0E6B6B;color:#FFFFFF;font-weight:600;padding:12px 24px;border-radius:999px">جرّب الآن</a>
+</div>
+</nav>
+
+<div id="top" style="display:flex;flex-wrap:wrap;align-items:center;gap:56px">
+<div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:26px">
+<span style="align-self:flex-start;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:999px;padding:6px 16px;font-size:15px;font-weight:600;color:#0A5757">بديل أجهزة البيجر للمقاهي والمطاعم</span>
+<h1 style="margin:0;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:clamp(40px,6vw,72px);line-height:1.18;text-wrap:balance">طلبك جاهز؟<br><span style="color:#0E6B6B">جوال عميلك يناديه.</span></h1>
+<p style="margin:0;font-size:20px;color:#2F5559;max-width:32em">العميل يمسح كود عند الكاشير، وأنت تضغط «جاهز»، فيرنّ جواله حتى لو كان بعيد عن الكاونتر. بدون تطبيق، وبدون شراء أجهزة.</p>
+<div style="display:flex;flex-wrap:wrap;gap:14px">
+<a class="jeet-btn" href="/admin" style="background:#0E6B6B;color:#FFFFFF;font-weight:600;font-size:18px;padding:17px 34px;border-radius:999px;box-shadow:0 10px 24px rgba(14,107,107,.28)">جرّب الآن</a>
+<a href="#how" style="background:#FFFFFF;border:1px solid #9CC9BE;color:#0B2A2E;font-weight:600;font-size:18px;padding:16px 32px;border-radius:999px">شوف كيف يشتغل</a>
+</div>
+<ul style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:10px 26px;color:#2F5559;font-size:16px">
+<li style="display:flex;align-items:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>جاهز خلال دقيقتين</li><li style="display:flex;align-items:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>بدون بطاقة</li><li style="display:flex;align-items:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>بدون عقود</li>
+</ul>
+</div>
+
+<!-- LIVE DEMO -->
+<div style="flex:1 1 480px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:32px;padding:28px;box-shadow:0 24px 60px rgba(11,42,46,.12);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:28px">
+<div style="flex:1 1 230px;max-width:310px;min-width:0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-family:'Readex Pro',sans-serif;font-size:17px">لوحة الكاشير</strong><span style="font-size:13px;font-weight:600;color:#0A5757;background:#E3F4EE;border-radius:999px;padding:3px 12px">جرّب بنفسك</span></div>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#F7FBF9;border:1px solid #CFE3DC;border-radius:16px;padding:12px 14px">
+<div style="display:flex;flex-direction:column;min-width:0"><strong style="font-size:16px">طلب 101</strong><span style="font-size:14px;color:#3F6166">لاتيه مثلّج</span></div>
+<span data-badge style="font-size:13px;font-weight:600;padding:4px 12px;border-radius:999px;background:#EDF3F1;color:#3F6166">قيد التحضير</span>
+<div class="rb" style="display:contents"><button data-ready="101" style="flex:1 1 100%;min-height:44px;border:0;border-radius:12px;background:#0E6B6B;color:#FFFFFF;font-size:16px;font-weight:600">جاهز</button></div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#F7FBF9;border:1px solid #CFE3DC;border-radius:16px;padding:12px 14px">
+<div style="display:flex;flex-direction:column;min-width:0"><strong style="font-size:16px">طلب 102</strong><span style="font-size:14px;color:#3F6166">برجر كلاسيك</span></div>
+<span data-badge style="font-size:13px;font-weight:600;padding:4px 12px;border-radius:999px;background:#EDF3F1;color:#3F6166">قيد التحضير</span>
+<div class="rb" style="display:contents"><button data-ready="102" style="flex:1 1 100%;min-height:44px;border:0;border-radius:12px;background:#0E6B6B;color:#FFFFFF;font-size:16px;font-weight:600">جاهز</button></div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#F7FBF9;border:1px solid #CFE3DC;border-radius:16px;padding:12px 14px">
+<div style="display:flex;flex-direction:column;min-width:0"><strong style="font-size:16px">طلب 103</strong><span style="font-size:14px;color:#3F6166">ساندويتش دجاج</span></div>
+<span data-badge style="font-size:13px;font-weight:600;padding:4px 12px;border-radius:999px;background:#EDF3F1;color:#3F6166">قيد التحضير</span>
+<div class="rb" style="display:contents"><button data-ready="103" style="flex:1 1 100%;min-height:44px;border:0;border-radius:12px;background:#0E6B6B;color:#FFFFFF;font-size:16px;font-weight:600">جاهز</button></div>
+</div>
+
+<button id="reset" style="min-height:44px;border:1px solid #9CC9BE;border-radius:12px;background:transparent;color:#0B2A2E;font-size:15px">أعد التجربة</button>
+</div>
+
+<div style="flex:0 0 auto;position:relative;width:236px;height:450px;box-sizing:border-box;background:#14302F;border-radius:40px;padding:10px;box-shadow:0 18px 40px rgba(11,42,46,.25)">
+<div style="position:absolute;top:18px;left:50%;margin-left:-32px;width:64px;height:18px;border-radius:999px;background:#14302F;z-index:2"></div>
+<div id="screen" style="width:100%;height:100%;box-sizing:border-box;border-radius:32px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:26px 22px;background:#FFFFFF;color:#0B2A2E">
+<div data-ph="waiting" style="display:contents">
+<span style="font-size:15px;color:#3F6166">طلبك رقم 101</span>
+<strong style="font-family:'Readex Pro',sans-serif;font-size:26px;line-height:1.3">قيد التحضير</strong>
+<span style="font-size:15px;color:#3F6166">اجلس براحتك، بننادي عليك.</span>
+</div>
+<div data-ph="ringing" style="display:contents">
+<div style="position:relative;width:96px;height:96px;display:flex;align-items:center;justify-content:center"><span class="jeet-pulse" style="position:absolute;inset:0;border-radius:50%;background:#FFFFFF"></span><div class="jeet-ring" style="position:relative"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#0B2A2E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div></div>
+<strong style="font-family:'Readex Pro',sans-serif;font-size:28px;line-height:1.3">طلبك جاهز!</strong>
+<span style="font-size:15px">تعال استلمه من الكاونتر</span>
+<button id="reply" style="min-height:48px;width:100%;border:0;border-radius:14px;background:#0B2A2E;color:#FFC93C;font-size:20px;font-weight:700">جيت</button>
+</div>
+<div data-ph="coming" style="display:contents">
+<span style="width:56px;height:56px;border-radius:50%;background:#0E6B6B;display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+<strong style="font-family:'Readex Pro',sans-serif;font-size:26px;line-height:1.3">وصل ردك</strong>
+<span style="font-size:15px">الكاشير يشوف إنك جاي.</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+<span style="font-size:15px;font-weight:600;color:#3F6166">يناسب</span>
+<span style="padding:8px 20px;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:999px;font-size:16px">المقاهي</span><span style="padding:8px 20px;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:999px;font-size:16px">المطاعم</span><span style="padding:8px 20px;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:999px;font-size:16px">العيادات والمراكز</span><span style="padding:8px 20px;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:999px;font-size:16px">الفود كورت</span><span style="padding:8px 20px;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:999px;font-size:16px">المغاسل والصيانة</span>
+</div>
+</div>
+</header>
+
+<!-- SERVICES -->
+<section id="services" style="max-width:1180px;margin:0 auto;padding:96px 24px 24px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:14px;max-width:40em">
+<span style="align-self:flex-start;background:#FFF3CF;color:#6B4500;border-radius:999px;padding:4px 16px;font-size:15px;font-weight:600">الخدمات</span>
+<h2 style="margin:0;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:clamp(30px,4vw,48px);line-height:1.3;text-wrap:balance">ثلاث خدمات تغيّر يوم الكاشير</h2>
+<p style="margin:0;font-size:18px;color:#3F6166">تبدأ بالنداء، وتضيف الولاء والطلب من الجوال متى ما كبر المحل.</p>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:24px">
+<article style="flex:2 1 520px;min-width:0;background:#0E6B6B;color:#FFFFFF;border-radius:28px;padding:36px;display:flex;flex-direction:column;gap:16px;box-shadow:0 18px 40px rgba(14,107,107,.25)">
+<span style="width:52px;height:52px;border-radius:16px;background:#FFC93C;color:#0B2A2E;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+<h3 style="margin:0;font-family:'Readex Pro',sans-serif;font-size:28px;line-height:1.4">النداء من الجوال</h3>
+<p style="margin:0;font-size:18px;color:#DDF1E9;max-width:36em">العميل يمسح الكود عند الكاشير ويتابع طلبه من جواله. لما تضغط «جاهز» يصله إشعار، ويرد عليك بـ«جيت» وتشوف ردّه في اللوحة.</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px">
+<span style="background:rgba(255,255,255,.14);border-radius:999px;padding:6px 16px;font-size:15px">بدون تطبيق</span>
+<span style="background:rgba(255,255,255,.14);border-radius:999px;padding:6px 16px;font-size:15px">إشعار على جوال العميل</span>
+<span style="background:rgba(255,255,255,.14);border-radius:999px;padding:6px 16px;font-size:15px">رد العميل «جيت»</span>
+</div>
+</article>
+<article style="flex:1 1 300px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(11,42,46,.06)">
+<span style="width:52px;height:52px;border-radius:16px;background:#FFF3CF;color:#6B4500;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span>
+<h3 style="margin:0;font-family:'Readex Pro',sans-serif;font-size:24px;line-height:1.4">بطاقة الولاء</h3>
+<p style="margin:0;font-size:17px;color:#3F6166">أختام رقمية في جوال العميل بدون بطاقة ورقية. كل طلب يضيف ختم، وعند اكتمال البطاقة يحصل على مكافأة تحددها أنت.</p>
+</article>
+<article style="flex:1 1 300px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(11,42,46,.06)">
+<span style="width:52px;height:52px;border-radius:16px;background:#E3F4EE;color:#0E6B6B;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+<h3 style="margin:0;font-family:'Readex Pro',sans-serif;font-size:24px;line-height:1.4">الطلب من الجوال</h3>
+<p style="margin:0;font-size:17px;color:#3F6166">منيو إلكتروني يطلب منه العميل للاستلام من المحل أو من السيارة أو على الطاولة، وتوصل الطلبات مباشرة للوحة الكاشير.</p>
+</article>
+</div>
+
+<h3 style="margin:16px 0 0;font-family:'Readex Pro',sans-serif;font-size:26px">وكل ما يحتاجه المحل حوله</h3>
+<div style="display:flex;flex-wrap:wrap;gap:20px">
+
+
+
+<article style="flex:1 1 250px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:10px">
+<span style="width:44px;height:44px;border-radius:14px;background:#E3F4EE;color:#0E6B6B;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span>
+<strong style="font-size:18px">تقارير</strong>
+<span style="font-size:16px;color:#3F6166">ملخص طلباتك وطرق الدفع لكل يوم، لتعرف أوقات الذروة.</span>
+</article>
+<article style="flex:1 1 250px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:10px">
+<span style="width:44px;height:44px;border-radius:14px;background:#E3F4EE;color:#0E6B6B;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span>
+<strong style="font-size:18px">تقييمات قوقل</strong>
+<span style="font-size:16px;color:#3F6166">اطلب من العميل تقييم المحل بعد الاستلام ليرتفع تقييمك على الخريطة.</span>
+</article>
+
+<article style="flex:1 1 250px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:10px">
+<span style="width:44px;height:44px;border-radius:14px;background:#E3F4EE;color:#0E6B6B;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="16" cy="10" r="1"/></svg></span>
+<strong style="font-size:18px">هوية محلك</strong>
+<span style="font-size:16px;color:#3F6166">شعارك ولونك على صفحة العميل وصفحة الطلب.</span>
+</article>
+
+</div>
+</section>
+
+<!-- HOW -->
+<section id="how" style="margin-top:80px;background:#FFF3CF">
+<div style="max-width:1180px;margin:0 auto;padding:88px 24px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:14px">
+<span style="align-self:flex-start;background:#FFFFFF;color:#6B4500;border-radius:999px;padding:4px 16px;font-size:15px;font-weight:600">كيف يشتغل</span>
+<h2 style="margin:0;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:clamp(30px,4vw,48px);line-height:1.3">ثلاث خطوات وتشتغل</h2>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:24px">
+
+<div style="flex:1 1 280px;min-width:0;background:#FFFFFF;border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(107,69,0,.08)">
+<span style="width:48px;height:48px;border-radius:50%;background:#0E6B6B;color:#FFFFFF;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:22px;display:flex;align-items:center;justify-content:center">1</span>
+<h3 style="margin:0;font-family:'Readex Pro',sans-serif;font-size:24px;line-height:1.4">العميل يمسح الكود</h3>
+<p style="margin:0;font-size:17px;color:#44503F">تضع كود QR عند الكاشير. العميل يمسحه بكاميرا جواله ويتابع طلبه بدون تحميل تطبيق.</p>
+</div>
+
+<div style="flex:1 1 280px;min-width:0;background:#FFFFFF;border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(107,69,0,.08)">
+<span style="width:48px;height:48px;border-radius:50%;background:#0E6B6B;color:#FFFFFF;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:22px;display:flex;align-items:center;justify-content:center">2</span>
+<h3 style="margin:0;font-family:'Readex Pro',sans-serif;font-size:24px;line-height:1.4">تضغط «جاهز»</h3>
+<p style="margin:0;font-size:17px;color:#44503F">من لوحة الكاشير على جوالك أو الكمبيوتر، بضغطة وحدة.</p>
+</div>
+
+<div style="flex:1 1 280px;min-width:0;background:#FFFFFF;border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(107,69,0,.08)">
+<span style="width:48px;height:48px;border-radius:50%;background:#0E6B6B;color:#FFFFFF;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:22px;display:flex;align-items:center;justify-content:center">3</span>
+<h3 style="margin:0;font-family:'Readex Pro',sans-serif;font-size:24px;line-height:1.4">يرنّ جواله</h3>
+<p style="margin:0;font-size:17px;color:#44503F">يصل العميل الإشعار حتى لو كان بعيد، ويرد بـ«جيت» وتشوف حالته في اللوحة.</p>
+</div>
+
+</div>
+</div>
+</section>
+
+<!-- COMPARE -->
+<section style="max-width:1180px;margin:0 auto;padding:96px 24px 40px;display:flex;flex-wrap:wrap;gap:48px;align-items:center">
+<div style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:14px">
+<span style="align-self:flex-start;background:#E3F4EE;color:#0A5757;border-radius:999px;padding:4px 16px;font-size:15px;font-weight:600">المقارنة</span>
+<h2 style="margin:0;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:clamp(28px,3.6vw,42px);line-height:1.3;text-wrap:balance">ليش جيت بدل البيجر؟</h2>
+<p style="margin:0;font-size:18px;color:#3F6166">الجوال مع عميلك أصلاً، فما تحتاج تشتري أجهزة ولا تشحنها ولا تدوّر عليها آخر اليوم.</p>
+</div>
+<div style="flex:1 1 520px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:28px;padding:12px 28px 20px;box-shadow:0 10px 30px rgba(11,42,46,.06)">
+<div style="display:flex;gap:16px;padding:16px 0;font-family:'Readex Pro',sans-serif;font-weight:600">
+<span style="flex:1 1 40%"></span><span style="flex:1 1 30%;color:#3F6166">جهاز بيجر</span><span style="flex:1 1 30%;color:#0A5757">جيت</span>
+</div>
+
+<div style="display:flex;gap:16px;padding:14px 0;border-top:1px solid #CFE3DC;font-size:16px">
+<strong style="flex:1 1 40%;min-width:0">تكلفة البداية</strong><span style="flex:1 1 30%;min-width:0;color:#3F6166">شراء أطقم أجهزة</span><span style="flex:1 1 30%;min-width:0;font-weight:600;color:#0A5757">مجاني للبدء</span>
+</div>
+
+<div style="display:flex;gap:16px;padding:14px 0;border-top:1px solid #CFE3DC;font-size:16px">
+<strong style="flex:1 1 40%;min-width:0">ضياع الأجهزة</strong><span style="flex:1 1 30%;min-width:0;color:#3F6166">يحصل ويتكلف</span><span style="flex:1 1 30%;min-width:0;font-weight:600;color:#0A5757">لا يوجد</span>
+</div>
+
+<div style="display:flex;gap:16px;padding:14px 0;border-top:1px solid #CFE3DC;font-size:16px">
+<strong style="flex:1 1 40%;min-width:0">الشحن والصيانة</strong><span style="flex:1 1 30%;min-width:0;color:#3F6166">مطلوب</span><span style="flex:1 1 30%;min-width:0;font-weight:600;color:#0A5757">غير مطلوب</span>
+</div>
+
+<div style="display:flex;gap:16px;padding:14px 0;border-top:1px solid #CFE3DC;font-size:16px">
+<strong style="flex:1 1 40%;min-width:0">مدى الاستقبال</strong><span style="flex:1 1 30%;min-width:0;color:#3F6166">داخل نطاق المحل</span><span style="flex:1 1 30%;min-width:0;font-weight:600;color:#0A5757">حتى لو العميل بعيد</span>
+</div>
+
+<div style="display:flex;gap:16px;padding:14px 0;border-top:1px solid #CFE3DC;font-size:16px">
+<strong style="flex:1 1 40%;min-width:0">ولاء وطلب وتقارير</strong><span style="flex:1 1 30%;min-width:0;color:#3F6166">غير متوفر</span><span style="flex:1 1 30%;min-width:0;font-weight:600;color:#0A5757">في نفس المنصة</span>
+</div>
+
+</div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing" style="margin-top:56px;background:#EAF5F1">
+<div style="max-width:1180px;margin:0 auto;padding:88px 24px;display:flex;flex-direction:column;gap:44px">
+<div style="display:flex;flex-direction:column;gap:14px;max-width:40em">
+<span style="align-self:flex-start;background:#FFFFFF;color:#0A5757;border-radius:999px;padding:4px 16px;font-size:15px;font-weight:600">الأسعار</span>
+<h2 style="margin:0;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:clamp(30px,4vw,48px);line-height:1.3;text-wrap:balance">جرّب 14 يوم مجاناً</h2>
+<p style="margin:0;font-size:18px;color:#3F6166">جرّب 14 يوم مجاناً بدون بطاقة، وبعدها 79 ر.س شهرياً إذا أعجبتك.</p>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:stretch">
+
+<article style="flex:1 1 300px;max-width:560px;min-width:0;box-sizing:border-box;background:#FFFFFF;color:#0B2A2E;border:1px solid #CFE3DC;border-radius:28px;padding:34px;display:flex;flex-direction:column;gap:16px;box-shadow:0 14px 36px rgba(11,42,46,.10)">
+<span style="align-self:flex-start;font-size:14px;font-weight:600;padding:4px 14px;border-radius:999px;background:#EDF3F1;color:#3F6166">ابدأ هنا</span>
+<h3 style="margin:0;font-family:'Readex Pro',sans-serif;font-size:26px">التجربة المجانية</h3>
+<strong style="font-family:'Readex Pro',sans-serif;font-size:36px;line-height:1.2">0 ر.س</strong>
+<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;font-size:16px;flex:1 1 auto">
+<li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>14 يوم مجاناً</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>بدون بطاقة وبدون التزام</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>نداء العميل من جواله</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>منيو إلكتروني بصور وطلب من الجوال</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>استلام من المحل أو السيارة أو الطاولة</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>بطاقة ولاء بأختام تلقائية</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>شعار ولون محلك على صفحة العميل</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>تقييمات العملاء وربطها بقوقل</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>تقارير الطلبات وطرق الدفع</li>
+</ul>
+<a class="jeet-btn" href="/admin" style="text-align:center;font-weight:600;font-size:17px;padding:15px 20px;border-radius:999px;background:#0E6B6B;color:#FFFFFF">جرّب الآن</a>
+</article>
+
+<article style="flex:1 1 300px;max-width:560px;min-width:0;box-sizing:border-box;background:#FFF3CF;color:#0B2A2E;border:2px solid #0E6B6B;border-radius:28px;padding:34px;display:flex;flex-direction:column;gap:16px;box-shadow:0 14px 36px rgba(11,42,46,.10)">
+<span style="align-self:flex-start;font-size:14px;font-weight:600;padding:4px 14px;border-radius:999px;background:#0E6B6B;color:#FFFFFF">بعد التجربة</span>
+<h3 style="margin:0;font-family:'Readex Pro',sans-serif;font-size:26px">الاشتراك الشهري</h3>
+<strong style="font-family:'Readex Pro',sans-serif;font-size:36px;line-height:1.2">79 ر.س / شهرياً</strong>
+<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;font-size:16px;flex:1 1 auto">
+<li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>كل ما في التجربة المجانية</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>بدون عقود، وتوقف متى ما تبي</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>نداء العميل من جواله</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>منيو إلكتروني بصور وطلب من الجوال</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>استلام من المحل أو السيارة أو الطاولة</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>بطاقة ولاء بأختام تلقائية</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>شعار ولون محلك على صفحة العميل</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>تقييمات العملاء وربطها بقوقل</li><li style="display:flex;align-items:flex-start;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E6B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;margin-top:4px"><path d="M5 12l5 5 9-10"/></svg>تقارير الطلبات وطرق الدفع</li>
+</ul>
+<a class="jeet-btn" href="/admin" style="text-align:center;font-weight:600;font-size:17px;padding:15px 20px;border-radius:999px;background:#0E6B6B;color:#FFFFFF">جرّب الآن</a>
+</article>
+
+</div>
+
+</div>
+</section>
+
+<!-- FAQ -->
+<section id="faq" style="max-width:1180px;margin:0 auto;padding:96px 24px 56px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:14px">
+<span style="align-self:flex-start;background:#FFF3CF;color:#6B4500;border-radius:999px;padding:4px 16px;font-size:15px;font-weight:600">الأسئلة الشائعة</span>
+<h2 style="margin:0;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:clamp(30px,4vw,48px);line-height:1.3">أسئلة قبل ما تبدأ</h2>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:20px">
+
+<div style="flex:1 1 440px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:8px">
+<h3 style="margin:0;font-size:19px;font-weight:600;line-height:1.5">كيف يرنّ الجوال بدون تطبيق؟</h3>
+<p style="margin:0;font-size:17px;color:#3F6166">بإشعار من المتصفح بعد ما يمسح العميل الكود ويسمح بالإشعارات. في الآيفون يشتغل الإشعار إذا أضاف العميل الصفحة للشاشة الرئيسية. وفي كل الأحوال تتحدث صفحة طلبه تلقائياً وتصدر رنة لما يصير جاهز وهي مفتوحة.</p>
+</div>
+
+<div style="flex:1 1 440px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:8px">
+<h3 style="margin:0;font-size:19px;font-weight:600;line-height:1.5">هل العميل يحمّل شي؟</h3>
+<p style="margin:0;font-size:17px;color:#3F6166">لا. يمسح الكود ويفتح صفحة طلبه مباشرة.</p>
+</div>
+
+<div style="flex:1 1 440px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:8px">
+<h3 style="margin:0;font-size:19px;font-weight:600;line-height:1.5">هل يشتغل مع نظام الكاشير عندي؟</h3>
+<p style="margin:0;font-size:17px;color:#3F6166">حالياً تشغّله من لوحة جيت بدون ربط. الربط مع أنظمة الكاشير قيد الدراسة.</p>
+</div>
+
+<div style="flex:1 1 440px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:8px">
+<h3 style="margin:0;font-size:19px;font-weight:600;line-height:1.5">كم تكلفة البداية؟</h3>
+<p style="margin:0;font-size:17px;color:#3F6166">التجربة 14 يوم مجاناً بدون بطاقة، وبعدها الاشتراك 79 ر.س شهرياً.</p>
+</div>
+
+<div style="flex:1 1 440px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:8px">
+<h3 style="margin:0;font-size:19px;font-weight:600;line-height:1.5">هل أحتاج عقد؟</h3>
+<p style="margin:0;font-size:17px;color:#3F6166">لا، جرّب 14 يوم وتوقف متى ما تبي.</p>
+</div>
+
+<div style="flex:1 1 440px;min-width:0;background:#FFFFFF;border:1px solid #CFE3DC;border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:8px">
+<h3 style="margin:0;font-size:19px;font-weight:600;line-height:1.5">وش البيانات اللي تحتاجونها من المحل؟</h3>
+<p style="margin:0;font-size:17px;color:#3F6166">اسم المحل والسجل التجاري ورقم الجوال والعنوان وعدد الفروع وحساب تواصل واحد على الأقل. ولا نطلب أي بيانات بنكية.</p>
+</div>
+
+</div>
+</section>
+
+<!-- CTA -->
+<section id="cta" style="max-width:1180px;margin:0 auto;padding:0 24px 88px">
+<div style="position:relative;overflow:hidden;background:#FFC93C;border-radius:36px;padding:56px 48px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px">
+<div style="position:absolute;top:-120px;left:-80px;width:320px;height:320px;border-radius:50%;background:rgba(255,255,255,.35)"></div>
+<div style="position:relative;flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:clamp(28px,4vw,42px);line-height:1.3;text-wrap:balance">دقيقتين وتطبع كودك، والعميل الجاي يرنّ جواله.</h2>
+<p style="margin:0;font-size:18px">سجّل محلك وجرّب 14 يوم مجاناً.</p>
+</div>
+<div style="position:relative;display:flex;flex-wrap:wrap;gap:14px">
+<a class="jeet-btn" href="/admin" style="background:#0B2A2E;color:#FFC93C;font-weight:600;font-size:18px;padding:16px 34px;border-radius:999px">جرّب الآن</a>
+
+</div>
+</div>
+</section>
+
+<footer style="background:#E3F4EE;color:#2F5559">
+<div style="max-width:1180px;margin:0 auto;padding:48px 24px;display:flex;flex-wrap:wrap;gap:32px;justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:10px;max-width:24em">
+<span style="display:flex;align-items:center;gap:10px;font-family:'Readex Pro',sans-serif;font-weight:700;font-size:26px;color:#0B2A2E;line-height:1"><span style="width:36px;height:36px;border-radius:12px;background:#FFC93C;color:#0B2A2E;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>جيت</span>
+<span style="font-size:16px">نظام نداء العملاء من جوالهم، للمقاهي والمطاعم والعيادات.</span>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px 28px;font-size:16px;align-content:flex-start">
+<a href="#services" style="padding:8px 0">الخدمات</a><a href="#pricing" style="padding:8px 0">الأسعار</a><a href="#faq" style="padding:8px 0">الأسئلة الشائعة</a><a href="/privacy" style="padding:8px 0">سياسة الخصوصية</a><a href="/terms" style="padding:8px 0">الشروط</a>
+</div>
+<div style="flex:1 1 100%;font-size:14px;color:#3F6166;border-top:1px solid #BFDDD3;padding-top:20px">© جيت</div>
+</div>
+</footer>
+
+</div>
+
+<script>
+(function(){
+var st={101:'preparing',102:'preparing',103:'preparing'};
+var L={preparing:['قيد التحضير','#EDF3F1','#3F6166'],ready:['تم النداء','#FFC93C','#0B2A2E'],coming:['العميل جاي','#0E6B6B','#FFFFFF']};
+var rows=document.querySelectorAll('[data-ready]');
+function draw(){
+  rows.forEach(function(b){var id=b.getAttribute('data-ready');var row=b.parentElement.parentElement;
+    var badge=row.querySelector('[data-badge]');var s=st[id];
+    badge.textContent=L[s][0];badge.style.background=L[s][1];badge.style.color=L[s][2];
+    b.parentElement.style.display=s==='preparing'?'contents':'none';});
+  var p=st[101];
+  document.querySelectorAll('[data-ph]').forEach(function(e){var n=e.getAttribute('data-ph');
+    e.style.display=((p==='preparing'&&n==='waiting')||(p==='ready'&&n==='ringing')||(p==='coming'&&n==='coming'))?'contents':'none';});
+  document.getElementById('screen').style.background=p==='ready'?'#FFC93C':(p==='coming'?'#DDEBE8':'#FFFFFF');
+}
+rows.forEach(function(b){b.addEventListener('click',function(){st[b.getAttribute('data-ready')]='ready';draw();});});
+document.getElementById('reply').addEventListener('click',function(){st[101]='coming';draw();});
+document.getElementById('reset').addEventListener('click',function(){st={101:'preparing',102:'preparing',103:'preparing'};draw();});
+draw();
+})();
+</script>
+</body>
+</html>
