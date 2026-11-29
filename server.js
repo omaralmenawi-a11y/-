@@ -197,6 +197,14 @@ function readBody(req, max = 20000) {
 }
 db.exec('CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, shop_id INTEGER NOT NULL, created_at INTEGER NOT NULL)');
 try { db.exec("ALTER TABLE shops ADD COLUMN pass_hash TEXT NOT NULL DEFAULT ''"); } catch { /* موجود */ }
+try { db.exec('ALTER TABLE shops ADD COLUMN paid_until INTEGER NOT NULL DEFAULT 0'); } catch { /* موجود */ }
+const TRIAL_MS = 14 * 864e5, PRICE = process.env.PRICE || '79';
+const PAYINFO = { bank: process.env.PAY_BANK || '', holder: process.env.PAY_HOLDER || '', iban: process.env.PAY_IBAN || '', price: PRICE };
+function billingOf(s) {
+  const now = Date.now(), ends = Math.max(s.paid_until || 0, s.created_at + TRIAL_MS);
+  const state = (s.paid_until || 0) > now ? 'active' : (s.created_at + TRIAL_MS > now ? 'trial' : 'expired');
+  return { state, days_left: Math.max(0, Math.ceil((ends - now) / 864e5)), ends };
+}
 const SESSION_MS = 90 * 864e5;
 function hashPass(pw) { const salt = crypto.randomBytes(16); return salt.toString('hex') + ':' + crypto.scryptSync(pw, salt, 32).toString('hex'); }
 function checkPass(pw, stored) {
@@ -336,7 +344,7 @@ const api=(p,m='GET',b)=>fetch(p,{method:m,headers:{'content-type':'application/
 async function boot(){
   if(!key)return signup();
   const r=await api('/api/me'); if(r.error){localStorage.removeItem('jeetKey');key=null;return signup()}
-  shop=r.shop; await load(); render(); if(es)es.close(); const tk=await api('/api/events/ticket','POST'); es=new EventSource('/api/events/admin?t='+tk.t); es.onerror=()=>{if(es.readyState===2)setTimeout(boot,5000)}; es.onmessage=async()=>{await load();const f=document.activeElement;if(f&&f.tagName==='INPUT'&&f.value)return;render()};
+  shop=r.shop;billing=r.billing;payinfo=r.pay; await load(); render(); if(es)es.close(); const tk=await api('/api/events/ticket','POST'); es=new EventSource('/api/events/admin?t='+tk.t); es.onerror=()=>{if(es.readyState===2)setTimeout(boot,5000)}; es.onmessage=async()=>{await load();const f=document.activeElement;if(f&&f.tagName==='INPUT'&&f.value)return;render()};
 }
 function profileForm(init,links,signupMode){
   const F=[['name','اسم المحل','',{}],['cr_number','رقم السجل التجاري (10 أرقام)','',{inputmode:'numeric',maxlength:10,dir:'ltr'}],['owner_phone','رقم الجوال','05xxxxxxxx',{inputmode:'tel',dir:'ltr'}],['address','عنوان المحل (المدينة والحي والشارع)','',{}],['branches','عدد الفروع','',{inputmode:'numeric'}]];
@@ -364,6 +372,7 @@ function login(){
   app.append(el('div',{class:'card',style:'margin-top:40px;display:flex;flex-direction:column;gap:14px'},el('h1',{},'تسجيل الدخول'),el('p',{style:'margin:0;color:var(--muted)'},'ادخل برقم جوال المحل وكلمة المرور.'),ph,pw,err,el('button',{class:'btn',onclick:go},'دخول'),el('button',{class:'btn alt',onclick:signup},'تسجيل محل جديد')));
 }
 function profileTab(app){
+  const bc=billCard();if(bc)app.append(bc);
   const pf=profileForm(shop,true),ok=el('p',{style:'margin:0;color:var(--teal)'});
   app.append(el('div',{class:'card',style:'display:flex;flex-direction:column;gap:14px'},el('h3',{},'بيانات المحل'),
     el('p',{style:'margin:0;color:var(--muted);font-size:14px'},'بيانات المحل (السجل والجوال والعنوان) خاصة بك ولا تظهر للعملاء. رابط الخريطة وحسابات التواصل تظهر للعميل في صفحة طلبه.'),pf.node,
@@ -388,6 +397,23 @@ async function showQr(path,title,caption){
 }
 let tab='orders',rep=null,loy=null,rat=null,days=7;
 const TABS=[['orders','الطلبات'],['menu','المنيو'],['loyalty','الولاء'],['ratings','التقييمات'],['reports','التقارير'],['profile','بيانات المحل']];
+let billing=null,payinfo=null;
+function billBanner(){
+  if(!billing||billing.state==='active')return null;
+  const exp=billing.state==='expired';
+  return el('div',{style:'display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;border-radius:14px;padding:12px 14px;margin-bottom:12px;background:'+(exp?'#FDE8E8':'#FFF3CF')+';color:'+(exp?'#7A1F1F':'#5E4200')},
+    el('span',{style:'font-weight:600'},exp?'انتهت فترتك التجريبية. اشترك لمتابعة استقبال الطلبات.':'باقي '+billing.days_left+' يوم من تجربتك المجانية'),
+    el('button',{class:'btn',onclick:async()=>{tab='profile';await load();render()}},'الاشتراك'));
+}
+function billCard(){
+  if(!billing)return null;const rows=[];
+  const st=billing.state==='active'?'مشترك، باقي '+billing.days_left+' يوم':billing.state==='trial'?'تجربة مجانية، باقي '+billing.days_left+' يوم':'انتهت الفترة التجريبية';
+  const line=(a,b)=>b?el('div',{style:'display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)'},el('span',{style:'color:var(--muted);min-width:90px'},a),el('strong',{dir:'ltr',style:'word-break:break-all;flex:1;text-align:right'},b)):null;
+  return el('div',{class:'card',style:'display:flex;flex-direction:column;gap:8px;margin-bottom:12px'},el('h3',{},'الاشتراك'),
+    el('p',{style:'margin:0;font-weight:600'},st),
+    el('p',{style:'margin:0;color:var(--muted);font-size:14px'},'الاشتراك '+payinfo.price+' ريال شهرياً للمحل. حوّل المبلغ بنكياً واكتب رقم جوال المحل في خانة الملاحظات، ويُفعّل اشتراكك بعد التأكد من التحويل.'),
+    payinfo.iban?el('div',{},line('البنك',payinfo.bank),line('اسم الحساب',payinfo.holder),line('الآيبان',payinfo.iban),line('المبلغ',payinfo.price+' ر.س'),line('ملاحظة التحويل',payinfo.ref)):el('p',{style:'margin:0;color:#9b2c2c'},'بيانات التحويل غير مضافة بعد. تواصل معنا لإتمام الاشتراك.'));
+}
 function render(){
   const app=$('#app');app.replaceChildren();
   app.append(
@@ -396,6 +422,7 @@ function render(){
       el('div',{style:'display:flex;gap:14px;flex-wrap:wrap;font-size:15px'},
         el('a',{href:'/screen/'+shop.slug,target:'_blank'},'شاشة الانتظار'),
         el('a',{href:'/m/'+shop.slug,target:'_blank'},'المنيو للعميل'))),
+    billBanner(),
     el('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px'},TABS.map(([k,l])=>el('button',{class:'btn '+(tab===k?'':'alt'),onclick:async()=>{tab=k;await load();render()}},l))));
   if(tab==='orders')ordersTab(app);else if(tab==='menu')menuTab(app);else if(tab==='loyalty')loyaltyTab(app);else if(tab==='ratings')ratingsTab(app);else if(tab==='profile')profileTab(app);else reportsTab(app);
 }
@@ -703,11 +730,14 @@ sessionStorage.setItem('ok',k);document.getElementById('lg').style.display='none
 o.append(E('p','color:var(--muted)','عدد المحلات: '+d.shops.length+' | إجمالي أرقام العملاء: '+d.shops.reduce((a,x)=>a+x.customers_count,0)));
 for(const s of d.shops){const c=E('div','margin-bottom:12px');c.className='card';
 c.append(E('h3','margin-bottom:6px',s.name));
-const rows=[['السجل التجاري',s.cr_number],['الجوال',s.owner_phone],['العنوان',s.address],['عدد الفروع',s.branches],['تاريخ التسجيل',dt(s.created_at)],['أرقام العملاء المسجلة',s.customers_count],['عدد الطلبات',s.orders_count],['إنستقرام',s.instagram||'-'],['تيك توك',s.tiktok||'-'],['سناب',s.snapchat||'-'],['الخريطة',s.map_url||'-'],['آخر طلب',dt(s.last_order)],['رابط المنيو','/m/'+s.slug]];
+const rows=[['السجل التجاري',s.cr_number],['الجوال',s.owner_phone],['العنوان',s.address],['عدد الفروع',s.branches],['تاريخ التسجيل',dt(s.created_at)],['الاشتراك',({trial:'تجربة',active:'مشترك',expired:'منتهي'})[s.billing.state]+' - باقي '+s.billing.days_left+' يوم'],['أرقام العملاء المسجلة',s.customers_count],['عدد الطلبات',s.orders_count],['إنستقرام',s.instagram||'-'],['تيك توك',s.tiktok||'-'],['سناب',s.snapchat||'-'],['الخريطة',s.map_url||'-'],['آخر طلب',dt(s.last_order)],['رابط المنيو','/m/'+s.slug]];
 for(const[a,b]of rows){const r=E('div','display:flex;gap:10px;padding:4px 0;border-top:1px solid var(--line)');const v=E('span','flex:1;word-break:break-word',String(b));v.dir='auto';r.append(E('span','flex:0 0 120px;color:var(--muted)',a),v);c.append(r)}
 const rr=E('div','display:flex;gap:8px;margin-top:8px');const pi=E('input','flex:1');pi.placeholder='كلمة مرور جديدة للمحل';const pb=E('button','','تعيين');pb.className='btn alt';const pm=E('span','color:var(--teal);align-self:center');
 pb.onclick=async()=>{const x=await fetch('/api/owner/reset',{method:'POST',headers:{'content-type':'application/json','x-owner-key':sessionStorage.getItem('ok')},body:JSON.stringify({slug:s.slug,password:pi.value})}).then(r=>r.json());pm.textContent=x.error||'تم التعيين';if(!x.error)pi.value=''};
-rr.append(pi,pb,pm);c.append(rr);o.append(c)}}
+rr.append(pi,pb,pm);c.append(rr);
+const br=E('div','display:flex;gap:8px;margin-top:8px;flex-wrap:wrap');const bm=E('span','color:var(--teal);align-self:center');
+for(const[d,l]of[[30,'تفعيل اشتراك 30 يوم'],[7,'تمديد 7 أيام']]){const bb=E('button','',l);bb.className='btn alt';bb.onclick=async()=>{const x=await fetch('/api/owner/activate',{method:'POST',headers:{'content-type':'application/json','x-owner-key':sessionStorage.getItem('ok')},body:JSON.stringify({slug:s.slug,days:d})}).then(r=>r.json());bm.textContent=x.error||('تم، باقي '+x.billing.days_left+' يوم')};br.append(bb)}
+br.append(bm);c.append(br);o.append(c)}}
 document.getElementById('go').onclick=go;document.getElementById('k').onkeydown=e=>{if(e.key==='Enter')go()};
 if(sessionStorage.getItem('ok'))go();
 </script></body></html>`;
@@ -829,7 +859,7 @@ const server = http.createServer(async (req, res) => {
       const pw = (await readBody(req)).password; const pe = passErr(pw); if (pe) return json(res, 400, { error: pe });
       db.prepare('UPDATE shops SET pass_hash=? WHERE id=?').run(hashPass(String(pw)), s.id); return json(res, 200, { ok: true });
     }
-    if (p === '/api/me') { const s = authShop(key); return s ? json(res, 200, { shop: profileOf(s) }) : json(res, 401, { error: 'unauthorized' }); }
+    if (p === '/api/me') { const s = authShop(key); return s ? json(res, 200, { shop: profileOf(s), billing: billingOf(s), pay: { ...PAYINFO, ref: s.owner_phone } }) : json(res, 401, { error: 'unauthorized' }); }
     if (p === '/api/profile' && req.method === 'POST') {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
       const v = validateProfile(await readBody(req)); if (v.error) return json(res, 400, { error: v.error });
@@ -850,13 +880,25 @@ const server = http.createServer(async (req, res) => {
       if (!r.changes) return json(res, 404, { error: 'المحل غير موجود' });
       db.prepare('DELETE FROM sessions WHERE shop_id=(SELECT id FROM shops WHERE slug=?)').run(String(b.slug)); return json(res, 200, { ok: true });
     }
+    if (p === '/api/owner/activate' && req.method === 'POST') {
+      if (!OWNER_KEY) return json(res, 404, { error: 'not found' });
+      if (limited('authfail', ip, 30, 600000, false)) return tooMany(res);
+      const given = crypto.createHash('sha256').update(String(req.headers['x-owner-key'] || '')).digest();
+      if (!crypto.timingSafeEqual(given, crypto.createHash('sha256').update(OWNER_KEY).digest())) { limited('authfail', ip, 30, 600000); return json(res, 401, { error: 'unauthorized' }); }
+      const b = await readBody(req); const days = Math.floor(Number(b.days));
+      if (!(days >= 1 && days <= 400)) return json(res, 400, { error: 'عدد الأيام غير صحيح' });
+      const sh = shopBySlug(String(b.slug || '')); if (!sh) return json(res, 404, { error: 'المحل غير موجود' });
+      const base = Math.max(sh.paid_until || 0, sh.created_at + TRIAL_MS, Date.now());
+      db.prepare('UPDATE shops SET paid_until=? WHERE id=?').run(base + days * 864e5, sh.id);
+      return json(res, 200, { ok: true, billing: billingOf(shopBySlug(sh.slug)) });
+    }
     if (p === '/api/owner/shops' && req.method === 'GET') {
       if (!OWNER_KEY) return json(res, 404, { error: 'not found' });
       if (limited('authfail', ip, 30, 600000, false)) return tooMany(res);
       const given = crypto.createHash('sha256').update(String(req.headers['x-owner-key'] || '')).digest();
       if (!crypto.timingSafeEqual(given, crypto.createHash('sha256').update(OWNER_KEY).digest())) { limited('authfail', ip, 30, 600000); return json(res, 401, { error: 'unauthorized' }); }
       const rows = db.prepare('SELECT s.*, (SELECT COUNT(*) FROM orders o WHERE o.shop_id=s.id) AS orders_count, (SELECT MAX(o.created_at) FROM orders o WHERE o.shop_id=s.id) AS last_order, (SELECT COUNT(DISTINCT o.phone) FROM orders o WHERE o.shop_id=s.id AND LENGTH(COALESCE(o.phone,0))>0) AS customers_count FROM shops s ORDER BY s.id DESC').all();
-      return json(res, 200, { shops: rows.map((r) => ({ ...profileOf(r), created_at: r.created_at, orders_count: r.orders_count, last_order: r.last_order, customers_count: r.customers_count })) });
+      return json(res, 200, { shops: rows.map((r) => ({ ...profileOf(r), created_at: r.created_at, orders_count: r.orders_count, last_order: r.last_order, customers_count: r.customers_count, billing: billingOf(r), paid_until: r.paid_until })) });
     }
     if (p === '/api/events/ticket' && req.method === 'POST') {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
@@ -1011,6 +1053,7 @@ const server = http.createServer(async (req, res) => {
     }
     if ((m = p.match(/^\/api\/m\/([\w-]+)\/order$/)) && req.method === 'POST') {
       const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' });
+      if (billingOf(s).state === 'expired') return json(res, 402, { error: 'الطلب غير متاح حالياً في هذا المحل' });
       if (limited('order', ip, 8, 600000)) return tooMany(res);
       const b = await readBody(req);
       const mode = String(b.mode || ''); let info = String(b.info || '').trim().slice(0, 60);
@@ -1058,6 +1101,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { orders: rows.map(pub) });
       }
       if (req.method === 'POST') {
+        if (billingOf(s).state === 'expired') return json(res, 402, { error: 'انتهت الفترة التجريبية. اشترك لمتابعة استقبال الطلبات (تفاصيل التحويل في تبويب بيانات المحل).' });
         const b = await readBody(req); const item = String(b.item || '').trim().slice(0, 80);
         const d = today();
         const next = db.prepare('SELECT COALESCE(MAX(number),0)+1 AS n FROM orders WHERE shop_id=? AND day=?').get(s.id, d).n;
