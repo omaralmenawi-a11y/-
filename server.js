@@ -776,7 +776,14 @@ let LANDING = '';
 try { LANDING = require('node:fs').readFileSync(require('node:path').join(__dirname, 'landing.html'), 'utf8'); } catch { /* بدون صفحة تعريفية */ }
 const homePage = () => HEAD('جيت') + `<div class="wrap" style="padding-top:60px"><div class="card" style="display:flex;flex-direction:column;gap:14px"><h1>جيت</h1><p style="margin:0;color:var(--muted)">نظام نداء العملاء من جوالهم.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/admin">لوحة الكاشير</a></div></div></body></html>`;
 
-const menuPage = (slug, sh) => HEAD('المنيو', '<link rel="manifest" href="/manifest/shop/' + slug + '.json">' + (sh ? appleTags(sh.slug, sh.name) : '')) + `
+const inkHex = (c) => { const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return '#FFFFFF'; const n = parseInt(m[1], 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.62 ? '#0B2A2E' : '#FFFFFF'; };
+const welSSR = (slug, sh) => {
+  const C = (sh && /^#[0-9a-f]{6}$/i.test(sh.brand_color || '')) ? sh.brand_color : '#0E6B6B', F = inkHex(C);
+  const nm = sh ? esc(sh.name) : '', msg = esc((sh && sh.welcome) || 'اختر أصنافك وأرسل طلبك، وننادي عليك لما يجهز.');
+  const logo = sh && sh.logo ? '/logo/' + slug + '?v=' + sh.brand_v : '';
+  return { C, F, nm, msg, logo, init: esc(sh ? String(sh.name).trim().charAt(0) : '') };
+};
+const menuPage = (slug, sh, W = welSSR(slug, sh)) => HEAD('المنيو', '<link rel="manifest" href="/manifest/shop/' + slug + '.json"><meta name="theme-color" content="' + welSSR(slug, sh).C + '">' + (sh ? appleTags(sh.slug, sh.name) : '')) + `
 <style>
 body{background:#F7FBF9}
 .hero{border-radius:0 0 30px 30px;padding:26px 18px 28px;display:flex;align-items:center;gap:14px;box-shadow:0 10px 30px rgba(11,42,46,.14)}
@@ -825,12 +832,13 @@ body{background:#F7FBF9}
 .wbox>*,.wfoot>*{animation:wup .6s both}.wbox>:nth-child(2){animation-delay:.08s}.wbox>:nth-child(3){animation-delay:.14s}.wbox>:nth-child(4){animation-delay:.2s}.wbox>:nth-child(5){animation-delay:.26s}.wbox>:nth-child(6){animation-delay:.32s}.wfoot>:first-child{animation-delay:.4s}
 @media(prefers-reduced-motion:reduce){.wbox>*,.wfoot>*{animation:none}#wel{transition:none}}
 </style>
-<div id="wel"><i class="b1"></i><i class="b2"></i>
-<div class="wbox"><div class="wlogo" id="welLogoBox"><img id="welLogo" alt=""><span id="welInit"></span></div>
-<p class="wk">أهلاً وسهلاً</p><h1 id="welName"></h1><i class="wline"></i>
-<p id="welMsg"></p>
+<div id="wel" style="display:flex;background:linear-gradient(165deg,${W.C} 0%,${W.C} 55%,color-mix(in srgb,${W.C} 78%,#000) 100%);color:${W.F}"><i class="b1"></i><i class="b2"></i>
+<div class="wbox"><div class="wlogo" id="welLogoBox">${W.logo ? '<img id="welLogo" alt="" src="' + W.logo + '" style="display:block">' : '<img id="welLogo" alt=""><span id="welInit" style="display:block;color:' + W.C + '">' + W.init + '</span>'}</div>
+<p class="wk">أهلاً وسهلاً</p><h1 id="welName">${W.nm}</h1><i class="wline"></i>
+<p id="welMsg">${W.msg}</p>
 <div class="wchips"><span>اطلب من جوالك</span><span>إشعار عند الجاهزية</span><span>بطاقة ولاء</span></div></div>
-<div class="wfoot"><button id="welGo"></button><p>يعمل بواسطة جيت</p></div></div>
+<div class="wfoot"><button id="welGo" style="background:${W.F};color:${W.C}">ابدأ الطلب  ←</button><p>يعمل بواسطة جيت</p></div></div>
+<script>try{if(sessionStorage.getItem('jeetWel_'+${js(slug)})){document.getElementById('wel').style.display='none'}else{document.body.style.overflow='hidden'}}catch(e){}</script>
 <div class="hero" id="hero"><div style="min-width:0"><h1 id="t" style="font-size:26px"></h1><p id="sub" style="margin:4px 0 0;opacity:.9;font-size:15px">اختر أصنافك وأرسل طلبك، وبننادي عليك لما يجهز.</p></div></div>
 <div id="inst" style="display:none;margin:14px 16px 0;max-width:728px;align-items:center;gap:10px;background:#FFF3CF;color:#5E4200;border-radius:16px;padding:12px 14px;font-size:15px;line-height:1.6;box-sizing:border-box"><span id="insttx" style="flex:1"></span><button id="instgo" class="opt" style="display:none;min-height:40px">تثبيت</button><button id="instx" class="opt" aria-label="إخفاء" style="width:40px;min-height:40px;padding:0">×</button></div>
 <div class="cats" id="cats" style="display:none"></div>
@@ -869,13 +877,13 @@ async function init(){
   const pd=$('pays');for(const k in PAYS){const b=E('button','',PAYS[k]);b.className='opt';b.onclick=()=>{pay=k;pays()};b.dataset.k=k;pd.append(b)}pays();
   $('send').onclick=send;draw();installBanner()}
 function welcome(r){
-  try{if(sessionStorage.getItem('jeetWel_'+slug))return}catch(e){}
-  const w=$('wel');w.style.background='linear-gradient(165deg,'+BC+' 0%,'+BC+' 55%,color-mix(in srgb,'+BC+' 78%,#000) 100%)';w.style.color=FG;w.style.display='flex';document.body.style.overflow='hidden';
-  if(r.brand.logo){const l=$('welLogo');l.src=r.brand.logo;l.style.display='block'}else{const i=$('welInit');i.textContent=(r.shop||'').trim().charAt(0);i.style.color=BC;i.style.display='block'}
+  const w=$('wel');if(w.style.display==='none')return;
+  w.style.background='linear-gradient(165deg,'+BC+' 0%,'+BC+' 55%,color-mix(in srgb,'+BC+' 78%,#000) 100%)';w.style.color=FG;
+  if(r.brand.logo){const l=$('welLogo');l.src=r.brand.logo;l.style.display='block'}
   $('welName').textContent=r.shop;$('welMsg').textContent=r.welcome||'اختر أصنافك وأرسل طلبك، وننادي عليك لما يجهز.';
-  const g=$('welGo');g.textContent='ابدأ الطلب  ←';g.style.background=FG;g.style.color=BC;
-  g.onclick=()=>{w.classList.add('out');document.body.style.overflow='';try{sessionStorage.setItem('jeetWel_'+slug,'1')}catch(e){}setTimeout(()=>{w.style.display='none'},380)};
-  g.focus()}
+  const g=$('welGo');g.style.background=FG;g.style.color=BC}
+function closeWel(){const w=$('wel');w.classList.add('out');document.body.style.overflow='';try{sessionStorage.setItem('jeetWel_'+slug,'1')}catch(e){}setTimeout(()=>{w.style.display='none'},380)}
+$('welGo').onclick=closeWel;
 let deferredInstall=null;
 function installBanner(){
   const standalone=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if(standalone)return;
