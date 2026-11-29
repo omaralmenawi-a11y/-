@@ -259,9 +259,10 @@ function validateProfile(b, needSocial) {
   if (needSocial && !(out.instagram || out.tiktok || out.snapchat)) return { error: 'اكتب حساب واحد على الأقل من حسابات المحل (إنستقرام أو تيك توك أو سناب)' };
   return out;
 }
-const profileOf = (s) => ({ name: s.name, slug: s.slug, cr_number: s.cr_number, owner_phone: s.owner_phone, address: s.address, branches: s.branches, map_url: s.map_url, instagram: s.instagram, tiktok: s.tiktok, snapchat: s.snapchat });
+const profileOf = (s) => ({ name: s.name, slug: s.slug, cr_number: s.cr_number, owner_phone: s.owner_phone, address: s.address, branches: s.branches, map_url: s.map_url, instagram: s.instagram, tiktok: s.tiktok, snapchat: s.snapchat, welcome: s.welcome || '' });
 const linksOf = (s) => ({ map: s.map_url || null, instagram: s.instagram ? 'https://instagram.com/' + s.instagram : null, tiktok: s.tiktok ? 'https://www.tiktok.com/@' + s.tiktok : null, snapchat: s.snapchat ? 'https://www.snapchat.com/add/' + s.snapchat : null });
 for (const c of ["name TEXT NOT NULL DEFAULT ''", 'code INTEGER NOT NULL DEFAULT 0']) { try { db.exec('ALTER TABLE loyalty ADD COLUMN ' + c); } catch { /* موجود */ } }
+try { db.exec("ALTER TABLE shops ADD COLUMN welcome TEXT NOT NULL DEFAULT ''"); } catch { /* موجود */ }
 const cleanName = (v) => String(v || '').replace(/[<>\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
 function ensureCard(shopId, phone, name) {
   db.prepare('INSERT INTO loyalty(shop_id,phone) VALUES(?,?) ON CONFLICT(shop_id,phone) DO NOTHING').run(shopId, phone);
@@ -396,6 +397,10 @@ function profileTab(app){
   app.append(el('div',{class:'card',style:'display:flex;flex-direction:column;gap:14px'},el('h3',{},'بيانات المحل'),
     el('p',{style:'margin:0;color:var(--muted);font-size:14px'},'بيانات المحل (السجل والجوال والعنوان) خاصة بك ولا تظهر للعملاء. رابط الخريطة وحسابات التواصل تظهر للعميل في صفحة طلبه.'),pf.node,
     el('button',{class:'btn',onclick:async()=>{pf.err.textContent='';ok.textContent='';const r=await api('/api/profile','POST',pf.get());if(r.error){pf.err.textContent=r.error;return}shop=r.shop;ok.textContent='تم الحفظ'}},'حفظ'),ok));
+  const wt=el('textarea',{maxlength:160,rows:3,placeholder:'مثال: أهلاً بك في '+shop.name+' ☕ طلبك يجهز خلال ١٠ دقائق',style:'width:100%;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit'}),wm=el('p',{style:'margin:0'});wt.value=shop.welcome||'';
+  app.append(el('div',{class:'card',style:'display:flex;flex-direction:column;gap:12px;margin-top:12px'},el('h3',{},'رسالة الترحيب'),
+    el('p',{style:'margin:0;color:var(--muted);font-size:14px'},'تظهر للعميل في شاشة ترحيب بشعارك ولونك قبل ما يفتح المنيو. اتركها فاضية لتظهر الرسالة الافتراضية.'),wt,
+    el('button',{class:'btn',onclick:async()=>{const r=await api('/api/welcome','POST',{welcome:wt.value});wm.style.color=r.error?'#9b2c2c':'var(--teal)';wm.textContent=r.error||'تم الحفظ';if(!r.error)shop.welcome=r.welcome}},'حفظ الرسالة'),wm));
   const np=el('input',{type:'password',placeholder:'كلمة مرور جديدة',dir:'ltr',autocomplete:'new-password'}),pm=el('p',{style:'margin:0'});
   app.append(el('div',{class:'card',style:'display:flex;flex-direction:column;gap:12px;margin-top:12px'},el('h3',{},'الدخول والأمان'),
     el('p',{style:'margin:0;color:var(--muted);font-size:14px'},'تدخل من أي جهاز برقم جوال المحل وكلمة المرور.'),np,
@@ -799,7 +804,33 @@ body{background:#F7FBF9}
 .opt{border:1px solid #9CC9BE;background:#fff;color:var(--ink);border-radius:14px;min-height:46px;padding:0 16px;font-weight:600}
 .sheet textarea{width:100%;border:1px solid #9CC9BE;border-radius:12px;padding:10px;font:inherit}
 .line{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0}
+#wel{display:none;position:fixed;inset:0;z-index:20;flex-direction:column;align-items:center;justify-content:space-between;padding:0 24px;text-align:center;overflow:hidden;transition:opacity .35s,transform .35s}
+#wel.out{opacity:0;transform:scale(1.04);pointer-events:none}
+#wel i.b1,#wel i.b2{position:absolute;border-radius:50%;background:currentColor;opacity:.09;pointer-events:none}
+#wel i.b1{width:340px;height:340px;top:-120px;left:-110px}#wel i.b2{width:420px;height:420px;bottom:-190px;right:-150px}
+.wbox{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;max-width:380px;padding-top:env(safe-area-inset-top)}
+.wlogo{width:128px;height:128px;border-radius:38px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 10px rgba(255,255,255,.16),0 18px 44px rgba(0,0,0,.25);margin-bottom:10px;overflow:hidden}
+.wlogo img{width:100%;height:100%;object-fit:contain;padding:12px;display:none}.wlogo span{font-size:54px;font-weight:700;display:none}
+.wk{margin:0;font-size:15px;letter-spacing:.5px;opacity:.8}
+#welName{margin:0;font-size:36px;line-height:1.3}
+.wline{display:block;width:54px;height:4px;border-radius:4px;background:currentColor;opacity:.55;margin:4px 0}
+#welMsg{margin:0;font-size:19px;line-height:1.9;opacity:.95;white-space:pre-line}
+.wchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.wchips span{font-size:13px;font-weight:600;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28)}
+.wfoot{position:relative;width:100%;max-width:380px;padding-bottom:calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:12px}
+#welGo{width:100%;min-height:60px;border:0;border-radius:20px;font-size:20px;font-weight:700;font-family:inherit;box-shadow:0 12px 28px rgba(0,0,0,.28)}
+#welGo:active{transform:scale(.98)}
+.wfoot p{margin:0;font-size:12px;opacity:.65}
+@keyframes wup{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.wbox>*,.wfoot>*{animation:wup .6s both}.wbox>:nth-child(2){animation-delay:.08s}.wbox>:nth-child(3){animation-delay:.14s}.wbox>:nth-child(4){animation-delay:.2s}.wbox>:nth-child(5){animation-delay:.26s}.wbox>:nth-child(6){animation-delay:.32s}.wfoot>:first-child{animation-delay:.4s}
+@media(prefers-reduced-motion:reduce){.wbox>*,.wfoot>*{animation:none}#wel{transition:none}}
 </style>
+<div id="wel"><i class="b1"></i><i class="b2"></i>
+<div class="wbox"><div class="wlogo" id="welLogoBox"><img id="welLogo" alt=""><span id="welInit"></span></div>
+<p class="wk">أهلاً وسهلاً</p><h1 id="welName"></h1><i class="wline"></i>
+<p id="welMsg"></p>
+<div class="wchips"><span>اطلب من جوالك</span><span>إشعار عند الجاهزية</span><span>بطاقة ولاء</span></div></div>
+<div class="wfoot"><button id="welGo"></button><p>يعمل بواسطة جيت</p></div></div>
 <div class="hero" id="hero"><div style="min-width:0"><h1 id="t" style="font-size:26px"></h1><p id="sub" style="margin:4px 0 0;opacity:.9;font-size:15px">اختر أصنافك وأرسل طلبك، وبننادي عليك لما يجهز.</p></div></div>
 <div id="inst" style="display:none;margin:14px 16px 0;max-width:728px;align-items:center;gap:10px;background:#FFF3CF;color:#5E4200;border-radius:16px;padding:12px 14px;font-size:15px;line-height:1.6;box-sizing:border-box"><span id="insttx" style="flex:1"></span><button id="instgo" class="opt" style="display:none;min-height:40px">تثبيت</button><button id="instx" class="opt" aria-label="إخفاء" style="width:40px;min-height:40px;padding:0">×</button></div>
 <div class="cats" id="cats" style="display:none"></div>
@@ -830,12 +861,21 @@ async function init(){
   BC=r.brand.color||'#0E6B6B';FG=ink(BC);document.documentElement.style.setProperty('--teal',BC);
   const hero=$('hero');hero.style.background=BC;hero.style.color=FG;$('t').textContent=r.shop;
   if(r.brand.logo){const i=E('img','width:68px;height:68px;object-fit:contain;border-radius:20px;background:#fff;padding:4px;flex:none');i.src=r.brand.logo;i.alt='';hero.prepend(i)}
+  welcome(r);
   items=r.items||[];
   const cb=$('cartbtn');cb.style.background=BC;cb.style.color=FG;cb.onclick=openSheet;
   $('close').onclick=closeSheet;$('ov').onclick=e=>{if(e.target===$('ov'))closeSheet()};
   const md=$('modes');for(const k in MODES){const b=E('button','',MODES[k][0]);b.className='opt';b.onclick=()=>{mode=k;modes()};b.dataset.k=k;md.append(b)}modes();
   const pd=$('pays');for(const k in PAYS){const b=E('button','',PAYS[k]);b.className='opt';b.onclick=()=>{pay=k;pays()};b.dataset.k=k;pd.append(b)}pays();
   $('send').onclick=send;draw();installBanner()}
+function welcome(r){
+  try{if(sessionStorage.getItem('jeetWel_'+slug))return}catch(e){}
+  const w=$('wel');w.style.background='linear-gradient(165deg,'+BC+' 0%,'+BC+' 55%,color-mix(in srgb,'+BC+' 78%,#000) 100%)';w.style.color=FG;w.style.display='flex';document.body.style.overflow='hidden';
+  if(r.brand.logo){const l=$('welLogo');l.src=r.brand.logo;l.style.display='block'}else{const i=$('welInit');i.textContent=(r.shop||'').trim().charAt(0);i.style.color=BC;i.style.display='block'}
+  $('welName').textContent=r.shop;$('welMsg').textContent=r.welcome||'اختر أصنافك وأرسل طلبك، وننادي عليك لما يجهز.';
+  const g=$('welGo');g.textContent='ابدأ الطلب  ←';g.style.background=FG;g.style.color=BC;
+  g.onclick=()=>{w.classList.add('out');document.body.style.overflow='';try{sessionStorage.setItem('jeetWel_'+slug,'1')}catch(e){}setTimeout(()=>{w.style.display='none'},380)};
+  g.focus()}
 let deferredInstall=null;
 function installBanner(){
   const standalone=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if(standalone)return;
@@ -1176,7 +1216,7 @@ const server = http.createServer(async (req, res) => {
     if ((m = p.match(/^\/api\/m\/([\w-]+)$/)) && req.method === 'GET') {
       const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' });
       const items = db.prepare('SELECT ' + MENU_COLS + ' FROM menu_items WHERE shop_id=? AND available=1 ORDER BY category, id').all(s.id).map(menuRow);
-      return json(res, 200, { shop: s.name, brand: brandOf(s), items });
+      return json(res, 200, { shop: s.name, brand: brandOf(s), welcome: s.welcome || '', items });
     }
     if ((m = p.match(/^\/api\/m\/([\w-]+)\/order$/)) && req.method === 'POST') {
       const s = shopBySlug(m[1]); if (!s) return json(res, 404, { error: 'not found' });
@@ -1277,6 +1317,12 @@ const server = http.createServer(async (req, res) => {
       const dist = [1, 2, 3, 4, 5].map((n) => ({ stars: n, count: db.prepare('SELECT COUNT(*) AS c FROM orders WHERE shop_id=? AND rating=?').get(s.id, n).c }));
       const items = db.prepare("SELECT number, day, rating, feedback FROM orders WHERE shop_id=? AND rating>0 AND (rating<=3 OR feedback!='') ORDER BY id DESC LIMIT 50").all(s.id);
       return json(res, 200, { google_url: s.google_url, count: agg.c, avg: agg.c ? Math.round(agg.a * 10) / 10 : null, dist, items });
+    }
+    if (p === '/api/welcome' && req.method === 'POST') {
+      const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
+      const w = String((await readBody(req)).welcome || '').replace(/[<>]/g, ' ').replace(/\r/g, '').trim().slice(0, 160);
+      db.prepare('UPDATE shops SET welcome=? WHERE id=?').run(w, s.id);
+      return json(res, 200, { ok: true, welcome: w });
     }
     if (p === '/api/ratings/settings' && req.method === 'POST') {
       const s = authShop(key); if (!s) return json(res, 401, { error: 'unauthorized' });
